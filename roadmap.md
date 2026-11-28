@@ -6,7 +6,7 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**The tool is built, at 0.4.1, on `@eurth/style` 1.11.0, and every rule of that handbook has been gone through against it (28 November 2026). It waits for its door: 17 December 2026, 00:00 in Brussels.** Nothing is left to build. What stands between Time and its door is under "Before the door": two things only Stijn can do, and three that can't be checked from a desk.
+**The tool is built, at 0.4.2, on `@eurth/style` 1.11.0, and every rule of that handbook has been gone through against it (28 November 2026). It waits for its door: 17 December 2026, 00:00 in Brussels.** Nothing is left to build. The launch starts itself, on time, whatever GitHub's scheduler does (0.4.2). What stands between Time and its door is under "Before the door": one thing only Stijn can do, and three that can't be checked from a desk.
 
 Before any change: `npm install`, then `npm run check`, `npm run build`, `npm test`, `npm run axe` and `npm run smoke`. All five must pass before and after. Astro wants Node 22.12 or newer: put Homebrew's `node@24` first on `PATH` if the default is older (`export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`; `node@26` was broken on this machine on 22 November). `HANDBOOK.md` in `node_modules/@eurth/style/` wins over anything here, and it changes: the nightly run takes every new 1.x release, so read its roadmap again before a change of any size.
 
@@ -24,8 +24,8 @@ Where things are:
 
 For Stijn to do:
 
-- **Start the launch by hand.** `.github/workflows/launch.yml` is scheduled for 22:30 UTC on 16 December 2026, but GitHub has started this repository's scheduled runs four to eight hours late on every one of the twelve nights from 17 to 28 November (the nightly run, due at 23:10 UTC, began between 03:02 and 06:55). Left to the schedule, the door would open in the small hours, not at midnight. So: on 16 December between 20:00 and 22:45 UTC (21:00 and 23:45 in Brussels), open the repository's Actions tab, choose "Launch", press "Run workflow" on `main`. It refuses if started more than three hours before the door; started in time, it builds, checks, tests, waits for 00:00 and deploys. Afterwards: delete `launch.yml`, submit the sitemap, and tell the forum.
 - **Give the hub Time's mark.** tools.eurth.org shows each tool's own mark behind its open door, from `src/data/marks/` in eurth-org/eurth-tools, which has none for Time. Copy `src/assets/mark.svg` from this repository to `src/data/marks/time.svg` there (that repository is not this session's to change).
+- **Nothing for the launch itself.** It no longer needs a hand at the button (see 0.4.2). On the evening of 16 December the Actions tab should show one "Launch" run that says it is holding the door, and from 21:10 in Brussels its second job, building; a look is a comfort, not a duty. Should no run be holding by then: Actions, "Launch", "Run workflow" on `main`, with both boxes left empty. Afterwards: delete `launch.yml`, submit the sitemap, and tell the forum.
 
 Can't be checked from here:
 
@@ -35,6 +35,7 @@ Can't be checked from here:
 
 Asked of `@eurth/style`, not blocking the door:
 
+- **The launch that starts itself belongs in the suite.** `launch.yml` here no longer matches the starter, on Stijn's word: it asks `tools/launch-gate.mjs` first. Every tool's launch has the same trouble with GitHub's scheduler, and so has the hub's nightly run, which builds for the coming midnight and gives up when midnight is more than two hours away: started at five in the morning, as it has been every night, it fails on any night a door should open. The doorkeeper is written to be lifted into `tool-launch.yml` and the starter as it is.
 - **A bare page for embeds.** The handbook's checks ask every page for the shared shell, so the embed page (`/embed/?t=…`) carries the header and footer inside its frame. It works and it is honest, but a timeline in a forum post wants less. The handbook is silent on embeds, so this is a request to `@eurth/style` (a `Page` without the shell, still under the same headers), not something to work around here.
 - **Two of its adoption checks pass on any page.** `adoptionSuite` looks for `eu-pagehead` and `eu-…-art` in the whole built file, where the stylesheet inside each page names every class: Time's written pages passed that check before they had a head or a picture. Time's own tests look at the markup with the stylesheet left out (`tests/site.test.ts`); the shared check would do well to do the same.
 
@@ -52,6 +53,16 @@ Stijn settled these on 16 November 2026. They are how Time works, not open quest
 ### Later
 
 - **A link preview picture per timeline.** *Not now: Stijn decided on 16 November 2026 not to add a Worker for the time being.* A preview picture has to be at an address a forum or a chat app can fetch, drawn from the timeline in the link: that is code running on the server for every such request. Time stays static files only, as the handbook asks of every tool whose brief does not say otherwise, and the free plan's limits (100,000 Worker requests a day and 10 ms of processor time each, for the whole account) are shared by all the tools. The drawing code stays ready for the day it is wanted: `timelineSvg` runs anywhere and needs no browser. What would be missing then is a Worker script in `wrangler.jsonc` and a way to turn the SVG into the PNG that link previews want.
+
+## 28 November 2026: 0.4.2, a launch that starts itself
+
+Stijn asked for the launch to run smoothly and on time, with no error, and without a hand at the button.
+
+- **What was wrong.** The launch was one line of cron, 22:30 UTC on the evening before the door. GitHub starts this organisation's scheduled runs hours late: on each of the twelve nights from 17 to 28 November the nightly run, due at 23:10 UTC, began between 03:02 and 06:55, in every repository at the same moment. Left to that, the door would have opened in the small hours.
+- **A doorkeeper** (`tools/launch-gate.mjs`, asked first by `launch.yml`). The workflow is scheduled every half hour from noon on 15 December to noon on the 17th. Whichever run GitHub starts first inside the last day before the door picks the launch up and holds it; a job may not run longer than six hours, so it holds for five and hands the door to a fresh run, which GitHub starts at once, since a run started by a workflow doesn't wait in the scheduler's queue. Two hours and fifty minutes before the door it lets the suite's launch go, which builds, checks, tests, waits for 00:00 and deploys, as before. That part is untouched, and so are `LAUNCH_AT` and the door.
+- **No errors on the way.** A run that comes too early, finds the door held, or finds the site live says so and ends green. If everything comes after the door, the first run opens it at once. If a run dies, the next half hour's takes over. Left in place after the launch, the file finds the door open and stops.
+- **The button still works,** any time in the last day, and it can be rehearsed: `gh workflow run launch.yml -f rehearsal=+4` walks the whole path in five minutes with a pretend door, and launches nothing.
+- **Checked:** the night is played out in the tests (`tests/launch.test.ts`) under every lateness: on time, late by the same amount up to a day, nothing started until the small hours as in November, every run late by a different amount with four in ten never starting (200 rolls), one press of the button at any minute of the last day, and thirty runs at once. In each the door opens at 00:00 and exactly one run launches. Rehearsed on GitHub itself as well, on the day it was written.
 
 ## 28 November 2026: 0.4.1, an hourglass
 

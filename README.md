@@ -59,7 +59,7 @@ A link and a profile file are someone else's input. Nothing from either reaches 
 
 The site is static files served by a Cloudflare Worker on its own domain (`wrangler.jsonc`). Nothing deploys before the door opens.
 
-- **The door** is in `LAUNCH_AT`: 17 December 2026 at 00:00 in Brussels. `.github/workflows/launch.yml` starts on the evening before, builds the site as it will be at that moment, waits, and deploys, which creates `time.eurth.org`. GitHub starts this repository's scheduled runs hours late, so don't wait for it: start it by hand from the Actions tab on 16 December, between 20:00 and 22:45 UTC. Started more than three hours before the door, it refuses.
+- **The door** is in `LAUNCH_AT`: 17 December 2026 at 00:00 in Brussels. `.github/workflows/launch.yml` opens it, and starts itself: GitHub starts scheduled runs hours late, so the workflow is scheduled every half hour for two days, and the first run inside the last day before the door holds it (`tools/launch-gate.mjs` has the rules), then hands over to the suite's launch, which builds the site as it will be at that moment, checks and tests it, waits, and deploys, which creates `time.eurth.org`. Runs that find the door held or open stop without an error. To start it by hand, any time in the last day: Actions, "Launch", "Run workflow". To rehearse it without launching anything: `gh workflow run launch.yml -f rehearsal=+4`.
 - **After the door,** every green push to `main` deploys (`ci.yml`), and a nightly run rebuilds the site so its menus gain each newly opened tool (`nightly.yml`). Delete `launch.yml` once the site is live.
 - Deploying needs the organisation's `CLOUDFLARE_API_TOKEN` secret; without it the step is skipped with a warning. To deploy by hand: `npm run deploy`.
 

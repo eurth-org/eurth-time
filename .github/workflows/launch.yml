@@ -1,15 +1,65 @@
 # Opens the door: builds on the evening before, waits for the time in LAUNCH_AT, deploys.
-# Time's door is 17 December 2026, so the run starts at 22:30 UTC on the 16th (minute hour day
-# month). Run it by hand if the scheduled run hasn't started by 22:45 UTC.
-# Once the tool is live, delete this file: CI and the nightly run take over.
+# Time's door is 17 December 2026, 00:00 in Brussels, which is 23:00 UTC on the 16th.
+#
+# It starts itself, and on time. GitHub starts this organisation's scheduled runs hours late, so
+# this is scheduled every half hour from noon on the 15th to noon on the 17th (UTC; minute hour
+# day month). Whichever run comes first inside the last day before the door holds it, handing on
+# to a fresh run every five hours, and lets the suite's launch go two hours and fifty minutes
+# before the door; that builds, checks, tests, waits for 00:00 and deploys. Every other run sees
+# the door is held, or already open, and stops without an error. tools/launch-gate.mjs has the rules.
+#
+# Nothing to do by hand. If you'd rather press the button yourself: Actions, Launch, Run workflow,
+# any time in the last day before the door. To rehearse the whole walk in five minutes, with a
+# pretend door and no launch: gh workflow run launch.yml -f rehearsal=+4
+#
+# Once the tool is live, delete this file: CI and the nightly run take over. Left in place it
+# does no harm: it finds the door open and stops.
 name: Launch
+run-name: Launch${{ inputs.rehearsal && ' (a rehearsal)' || '' }}
 
 on:
   schedule:
-    - cron: '30 22 16 12 *'
+    - cron: '7,37 12-23 15 12 *'
+    - cron: '7,37 * 16 12 *'
+    - cron: '7,37 0-11 17 12 *'
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: 'Only to rehearse: +4 for a pretend door four minutes away. Nothing is launched. Leave empty for the real launch.'
+        type: string
+        default: ''
+      relay:
+        description: 'Set by the workflow itself, when one run hands the door to the next. Leave empty.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 jobs:
+  door:
+    name: Hold the door
+    runs-on: ubuntu-latest
+    # A run holds for five hours at most (TIMES.hold in tools/launch-gate.mjs), then hands on.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      # To see whether another run holds the door, and to start the run that takes it over.
+      actions: write
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Is it time?
+        id: gate
+        run: node tools/launch-gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELAY: ${{ inputs.relay }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+
   launch:
+    needs: door
+    if: needs.door.outputs.go == 'true'
     uses: eurth-org/eurth-style/.github/workflows/tool-launch.yml@v1
     secrets: inherit
