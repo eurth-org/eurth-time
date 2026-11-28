@@ -10,38 +10,47 @@
    *   - everything on the chart is also there as words, with a full-size button for each thing;
    *   - only tokens and eu- classes: no colour, font or spacing of its own.
    */
+  import { faMarkdown, faWikipediaW } from '@fortawesome/free-brands-svg-icons';
   import {
+    faAlignLeft,
     faArrowDown,
     faArrowUp,
     faCheck,
+    faCircleInfo,
     faCode,
-    faDownload,
     faExpand,
-    faFileImport,
+    faFileCsv,
+    faFileExport,
+    faGripLines,
     faImage,
     faMagnifyingGlassMinus,
     faMagnifyingGlassPlus,
     faPen,
-    faPlus,
+    faPeopleArrows,
     faPrint,
     faRotateLeft,
     faRotateRight,
-    faTable,
-    faTrash,
+    faScaleBalanced,
+    faShareNodes,
+    faTimeline,
     faXmark,
   } from '@fortawesome/free-solid-svg-icons';
   import { createProfile, getSection, pickProfile, setSection, type EurthProfile } from '@eurth/profile';
   import ProfileButtons from '@eurth/profile/ProfileButtons.svelte';
-  import { PICTURE_SIZES, calm, copyText, download, fileSlug, getPrefs, resolveColors, svgToPicture, toast } from '@eurth/style';
+  import { PICTURE_SIZES, calm, download, fileSlug, getPrefs, pictureFilename, ref, resolveColors, svgToPicture, toast } from '@eurth/style';
+  import ExportPanel, { type ExportFormat } from '@eurth/style/components/ExportPanel.svelte';
   import Icon from '@eurth/style/components/Icon.svelte';
+  import Line from '@eurth/style/components/Line.svelte';
+  import RandomButton from '@eurth/style/components/RandomButton.svelte';
   import ShareButtons from '@eurth/style/components/ShareButtons.svelte';
+  import { lineCalendar, lineConfirm, lineDownloadOutline, lineEdit, lineFileImport, linePlus, lineTrash } from '@eurth/style/line';
   import tokens from '@eurth/style/tokens.json';
   import { onMount, untrack } from 'svelte';
   import { EXAMPLES } from '../content/examples';
   import { clampView, defaultView, fitView, panView, resizeView, viewLabel, viewPrecision, xOf, zoomView, type View } from './axis';
   import Chart from './Chart.svelte';
   import { canConvert, convertDate, convertTimeline, sameCalendar } from './convert';
-import { timelineCsv, timelineFromCsv } from './csv';
+  import { timelineCsv, timelineFromCsv } from './csv';
   import { calendarName, countLine, describeItem, describeTimeline, descriptionText, formatStretch } from './describe';
   import { embedCode, embedHeight, embedLink } from './embed';
   import { GREGORIAN_CALENDAR, engineFor, type CalendarData } from './engine';
@@ -49,16 +58,18 @@ import { timelineCsv, timelineFromCsv } from './csv';
   import { canRedo, canUndo, record, redo, startHistory, undo } from './history';
   import { extentOf, groupNames, guessWidth, hiddenTracks, presentDay, type LayoutOptions } from './layout';
   import { encodeTimeline, linkProblem, timelineFromLink, timelineLink } from './link';
+  import { timelineMarkdown } from './markdown';
   import { LIMITS, TRACK_KINDS, emptyTimeline, getItem, picturesOf, sameRef, titleOf, type Ref, type Timeline, type Track, type TrackKind } from './model';
   import { PICTURE_LIMITS, PICTURE_TYPES, SHRINK_STEPS, fitWithin, pictureType, type Picture } from './picture';
   import { KEY_HELP, move, navOrder, revealView, type KeyAction } from './nav';
   import { cleanUrl } from './normalize';
-import { SHEET_CHOICES, printSheets } from './print';
+  import { SHEET_CHOICES, printSheets } from './print';
   import { addEra, addEvent, addSpan, addTrack, addedLine, appendTracks, mergeTimeline, moveItem, moveTrack, removeItem, removeTrack, setAlso, setCalendar, setPresent, setTitle, updateItem, updateTrack } from './ops';
   import { readProfile, toProfileSection } from './profile';
-import { reviewTimeline } from './review';
-import { moveInTime, shiftDate, stepDate, type Part } from './shift';
-  import { pictureName, timelineSvg } from './svg';
+  import { randomTimeline } from './random';
+  import { reviewTimeline } from './review';
+  import { moveInTime, shiftDate, stepDate, type Part } from './shift';
+  import { timelineSvg } from './svg';
   import { TONES, svgTheme } from './theme';
   import { timelineWikitext } from './wikitext';
 
@@ -100,6 +111,12 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
   let offered = $state.raw<{ calendar: CalendarData; reigns: Track | null }>({ calendar: null, reigns: null });
   let ready = $state(false);
   let fitted = false;
+  /**
+   * The timeline as it arrived: the starting example, one from a link or a profile, or the last
+   * roll of Random. While that is still what is on screen, nobody has made anything here, and
+   * Random has nothing to ask about.
+   */
+  let pristine = $state.raw<Timeline | null>(opening);
 
   /** The timeline as it would be if the thing being dragged were let go now: shown while the drag lasts, never recorded. */
   let preview = $state.raw<Timeline | null>(null);
@@ -122,6 +139,10 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
   });
   const track = $derived(selectedTrack === null ? null : (timeline.tracks[selectedTrack] ?? null));
   const empty = $derived(timeline.tracks.length === 0 && timeline.eras.length === 0);
+  /** Whether there is work here that Random or Start again would replace. */
+  const touched = $derived(!(empty && timeline.title === '') && story.present !== pristine);
+  /** This site's own host, for the ?ref= that links to other sites carry. */
+  const host = $derived(ready ? location.host : new URL(siteUrl).host);
   const findings = $derived(embed ? [] : reviewTimeline(timeline, engine));
 
   // The link. The plain address is the starting example; anything else, an emptied timeline
@@ -148,6 +169,7 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     const arrived = timelineFromLink(location.search);
     if (arrived !== null) {
       story = startHistory(arrived.timeline);
+      pristine = arrived.timeline;
       if (arrived.issues.length > 0) toast("Some of this link couldn't be read. What could be is here.");
     }
     // Measure labels with the page's own type, so they fit as drawn and not as guessed.
@@ -376,6 +398,14 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     selectedTrack = timeline.tracks.length - 1;
   }
 
+  /** Random: a small invented history in the calendar that is in use. Undo brings the old one back. */
+  function roll() {
+    const next = randomTimeline(timeline.calendar);
+    replace(next);
+    pristine = story.present;
+    toast('A history nobody has lived through yet. Undo brings the old one back.');
+  }
+
   function startAgain() {
     replace({ ...emptyTimeline(), calendar: timeline.calendar });
     toast('A clean slate. Undo brings it all back.');
@@ -572,9 +602,11 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     const nation = next.meta.nation || 'Your nation';
     if (read.found) {
       replace(read.timeline);
+      pristine = story.present;
       toast(`${nation} is loaded, timeline and all.`);
     } else if (empty && read.profileCalendar !== null) {
       replace(read.timeline);
+      pristine = story.present;
       toast(`${nation} is loaded, with its calendar. It has no timeline yet.`);
     } else toast(`${nation} is loaded. It has no timeline yet, so this one stays.`);
   }
@@ -609,13 +641,10 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     const size = PICTURE_SIZES.find((one) => one.id === pictureSize);
     const box = size ?? { width: made.width * 2, height: made.height * 2 };
     const blob = await svgToPicture(made.svg, { width: box.width, height: box.height, background: made.background, type, quality: 0.92 });
-    // A browser that can't make a WebP hands back a PNG. Say so, and name the file for what it is.
-    if (type === 'image/webp' && blob.type !== 'image/webp') toast("This browser can't make a WebP, so here is a PNG.");
-    download(blob, pictureName(slug, size?.id, blob.type));
-  }
-
-  function saveCsv() {
-    download(timelineCsv(timeline, engine), `${slug}.csv`, 'text/csv');
+    // A browser that can't make a WebP hands back a PNG: the file is named for what it is, and the visitor is told.
+    const file = pictureFilename(size === undefined ? slug : `${slug}-${size.id}`, blob, type);
+    download(blob, file.filename);
+    if (file.note) toast(file.note);
   }
 
   /** Asks for a file from the device, or null when none is chosen. Nothing is sent anywhere: the file is read here. */
@@ -659,9 +688,9 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
           canvas.height = size.height;
           const context = canvas.getContext('2d');
           if (!context) return null;
-          // A JPEG has no see-through: give it paper to sit on.
+          // A JPEG has no see-through: give it paper to sit on, in the suite's own white.
           if (type === 'image/jpeg') {
-            context.fillStyle = '#fff';
+            context.fillStyle = resolveColors(tokens, 'light').surface ?? '';
             context.fillRect(0, 0, size.width, size.height);
           }
           context.drawImage(bitmap, 0, 0, size.width, size.height);
@@ -781,19 +810,54 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     window.print();
   }
 
-  async function copyWiki() {
-    toast((await copyText(timelineWikitext(timeline, engine))) ? 'Wiki table copied. Paste it into your history section.' : "That didn't copy. Your browser may not allow it here.");
-  }
+  // Why this timeline can't be embedded, when it can't: an embed carries the timeline in its link.
+  const embedProblem = $derived(linkProblem(story.present, embedLink(base, story.present)));
 
-  async function copyEmbed() {
-    const address = embedLink(base, timeline);
-    const trouble = linkProblem(timeline, address);
-    if (trouble !== null) {
-      toast(trouble === 'pictures' ? "A timeline with pictures can't be embedded: an embed carries the timeline in its link, and pictures can't ride in a link." : 'This timeline is too long to embed. Embeds carry the timeline in their link.');
-      return;
+  // The timeline as text, for the Export panel: Markdown first (the forum takes it), then the
+  // wiki's own table, a sheet, and the frame for a page on eurth.org.
+  const formats = $derived.by((): ExportFormat[] => {
+    const list: ExportFormat[] = [
+      {
+        id: 'markdown',
+        label: 'Markdown',
+        icon: faMarkdown,
+        extension: 'md',
+        type: 'text/markdown',
+        help: 'For a post on the Eurth forum, or a wiki that takes Markdown: the summary, and a table for the eras and for each track.',
+        make: () => timelineMarkdown(story.present, engine, fits ? link : null, siteName),
+      },
+      {
+        id: 'wikitext',
+        label: 'Wiki table',
+        icon: faWikipediaW,
+        extension: 'txt',
+        type: 'text/plain',
+        help: "For the history section of your nation's article on IIWiki, or any MediaWiki site: one sortable table, earliest first.",
+        make: () => timelineWikitext(story.present, engine),
+      },
+      {
+        id: 'csv',
+        label: 'CSV',
+        icon: faFileCsv,
+        extension: 'csv',
+        type: 'text/csv',
+        help: 'For a spreadsheet: a row for every era, span and event. Change it there and bring it back with Import CSV.',
+        make: () => timelineCsv(story.present, engine),
+      },
+    ];
+    if (embedProblem === null) {
+      list.push({
+        id: 'embed',
+        label: 'Embed',
+        icon: faCode,
+        extension: 'html',
+        type: 'text/html',
+        help: 'For a page on eurth.org: a frame that shows this timeline to read, slide through and zoom. Paste it where the timeline should show.',
+        make: () => embedCode(embedLink(base, story.present), story.present.title, embedHeight(story.present, engine, SCREEN)),
+      });
     }
-    toast((await copyText(embedCode(address, timeline.title, embedHeight(timeline, engine, SCREEN)))) ? 'Embed code copied. Paste it where the timeline should show.' : "That didn't copy. Your browser may not allow it here.");
-  }
+    return list;
+  });
 
   const kindName: Record<TrackKind, string> = { nation: 'A nation', dynasty: 'A dynasty', world: 'The shared world', other: 'Something else' };
   const titleAt = (ref: Ref): string => {
@@ -804,44 +868,88 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
 </script>
 
 <div class="eu-stack time" class:embed>
-  <div class="bar">
-    <div class="eu-stack heading">
-      <h2 class="title">{name}</h2>
-      <p class="eu-data eu-muted">{viewLabel(engine, view)} · dates in {calendarName(engine)}</p>
-    </div>
-    <div class="eu-row">
-      <button type="button" class="eu-btn eu-btn--icon" data-tip="Zoom out" aria-label="Zoom out" onclick={() => zoom(1 / 1.5)}><Icon icon={faMagnifyingGlassMinus} /></button>
-      <button type="button" class="eu-btn eu-btn--icon" data-tip="Zoom in" aria-label="Zoom in" onclick={() => zoom(1.5)}><Icon icon={faMagnifyingGlassPlus} /></button>
-      <button type="button" class="eu-btn" onclick={() => glide(wholeView(timeline, width))}><Icon icon={faExpand} /> Show all</button>
-    </div>
-  </div>
-
   {#if !embed}
+    <!-- The tool's own toolbar: Random first, the quickest way in for a newcomer. -->
     <div class="eu-row">
-      <button type="button" class="eu-btn eu-btn--primary" onclick={newEvent}><Icon icon={faPlus} /> Add event</button>
-      <button type="button" class="eu-btn" onclick={newSpan}><Icon icon={faPlus} /> Add span</button>
-      <button type="button" class="eu-btn" onclick={newEra}><Icon icon={faPlus} /> Add era</button>
-      <button type="button" class="eu-btn" onclick={newTrack}><Icon icon={faPlus} /> Add track</button>
+      <RandomButton onrandom={roll} guard={touched} what="timeline" tip="A random history to start from" />
+      <button
+        type="button"
+        class={['eu-btn', touched && 'eu-btn--risky']}
+        data-click="spin"
+        data-tip={touched ? 'Clears the whole timeline' : undefined}
+        disabled={empty && timeline.title === ''}
+        onclick={startAgain}
+      >
+        <Icon icon={faXmark} /> Start again
+      </button>
       <button type="button" class="eu-btn" disabled={!canUndo(story)} onclick={() => step(undo(story))}><Icon icon={faRotateLeft} /> Undo</button>
       <button type="button" class="eu-btn" disabled={!canRedo(story)} onclick={() => step(redo(story))}><Icon icon={faRotateRight} /> Redo</button>
-      <button type="button" class="eu-btn" data-click="spin" disabled={empty && timeline.title === ''} onclick={startAgain}><Icon icon={faXmark} /> Start again</button>
     </div>
   {/if}
 
-  <div class="eu-card sheet">
+  <section class="eu-card sheet" aria-labelledby="time-name">
+    <div class="bar">
+      <div class="eu-stack heading">
+        <h2 class="eu-card-title title" id="time-name"><Icon icon={faTimeline} /> {name}</h2>
+        <p class="eu-data eu-muted">{viewLabel(engine, view)} · dates in {calendarName(engine)}</p>
+      </div>
+      <div class="eu-row">
+        <button type="button" class="eu-btn eu-btn--icon" data-tip="Zoom out" aria-label="Zoom out" onclick={() => zoom(1 / 1.5)}><Icon icon={faMagnifyingGlassMinus} /></button>
+        <button type="button" class="eu-btn eu-btn--icon" data-tip="Zoom in" aria-label="Zoom in" onclick={() => zoom(1.5)}><Icon icon={faMagnifyingGlassPlus} /></button>
+        <button type="button" class="eu-btn" onclick={() => glide(wholeView(timeline, width))}><Icon icon={faExpand} /> Show all</button>
+      </div>
+    </div>
+
+    {#if !embed}
+      <div class="eu-row">
+        <button type="button" class="eu-btn eu-btn--primary" onclick={newEvent}><Line icon={linePlus} /> Add event</button>
+        <button type="button" class="eu-btn" onclick={newSpan}><Line icon={linePlus} /> Add span</button>
+        <button type="button" class="eu-btn" onclick={newEra}><Line icon={linePlus} /> Add era</button>
+        <button type="button" class="eu-btn" onclick={newTrack}><Line icon={linePlus} /> Add track</button>
+      </div>
+    {/if}
+
     <Chart {timeline} {engine} {also} bind:view bind:width {options} {active} {selected} {selectedTrack} readonly={embed} onpick={pick} onkey={key} ongrab={settle} onshift={shift} ongroup={toggleGroup} ontrack={(index) => { clear(); selectedTrack = index; }} />
     {#if empty}
-      <p class="eu-muted">{embed ? 'There is no timeline in this link.' : 'Nothing here yet. Add a track for a nation, then give it an event or a span.'}</p>
+      <p class="eu-muted">{embed ? 'There is no timeline in this link.' : 'Nothing here yet. Add a track for a nation, then give it an event or a span. Or press Random, and change what comes out.'}</p>
     {/if}
     <p id="time-keys" class="eu-visually-hidden">
       Arrow keys move from one thing to the next, Enter opens its card, plus and minus zoom, and nought shows the whole timeline.
     </p>
-  </div>
+
+    {#if !embed}
+      <!-- The picture itself, to keep: beside the picture. It shows what is on screen now. -->
+      <div class="eu-row">
+        <span class="eu-help">Download as</span>
+        <button type="button" class="eu-btn" data-click="bounce" onclick={saveSvg}><Line icon={lineDownloadOutline} /> SVG</button>
+        <button type="button" class="eu-btn" data-click="bounce" onclick={() => savePicture('image/png')}><Line icon={lineDownloadOutline} /> PNG</button>
+        <button type="button" class="eu-btn" data-click="bounce" onclick={() => savePicture('image/webp')}><Line icon={lineDownloadOutline} /> WebP</button>
+        <label class="size">
+          <span class="eu-visually-hidden">Size of the PNG or WebP</span>
+          <select class="eu-select" bind:value={pictureSize}>
+            <option value="own">Picture as on screen</option>
+            {#each PICTURE_SIZES as size (size.id)}
+              <option value={size.id}>{size.name}, {size.width} × {size.height}</option>
+            {/each}
+          </select>
+        </label>
+        <button type="button" class="eu-btn" onclick={print}><Icon icon={faPrint} /> Print</button>
+        <label class="size">
+          <span class="eu-visually-hidden">How many sheets to print across</span>
+          <select class="eu-select" bind:value={sheetCount}>
+            {#each SHEET_CHOICES as count (count)}
+              <option value={count}>{count === 1 ? 'On 1 sheet' : `Across ${count} sheets`}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+    {/if}
+  </section>
 
   <div class="below">
     <section class="eu-card" class:eu-card--outline={card !== null || track !== null} aria-live="polite" aria-labelledby="time-card">
       {#if selected !== null && card !== null && editing && !embed}
-        <h3 id="time-card" class="eu-kicker">Editing · {where(selected)}</h3>
+        <h3 id="time-card" class="eu-card-title"><Line icon={lineEdit} /> Editing · {where(selected)}</h3>
         <form class="eu-stack" onsubmit={save} novalidate>
           <label class="eu-field">
             <span class="eu-label">{selected.kind === 'event' ? 'Title' : 'Label'}</span>
@@ -934,7 +1042,7 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
               <div class="eu-row">
                 <button type="button" class="eu-btn" onclick={choosePicture}><Icon icon={faImage} /> {draft.picture === null ? 'Choose a picture' : 'Choose another'}</button>
                 {#if draft.picture !== null}
-                  <button type="button" class="eu-btn" onclick={() => (draft.picture = null)}><Icon icon={faTrash} /> Take the picture off</button>
+                  <button type="button" class="eu-btn" onclick={() => (draft.picture = null)}><Line icon={lineTrash} /> Take the picture off</button>
                 {/if}
               </div>
               <p class="eu-help" id="time-picture-help">
@@ -944,13 +1052,13 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
             </fieldset>
           {/if}
           <div class="eu-row">
-            <button type="submit" class="eu-btn eu-btn--primary"><Icon icon={faCheck} /> Save</button>
+            <button type="submit" class="eu-btn eu-btn--primary"><Line icon={lineConfirm} /> Save</button>
             <button type="button" class="eu-btn" onclick={() => (editing = false)}>Cancel</button>
-            <button type="button" class="eu-btn" onclick={remove}><Icon icon={faTrash} /> Delete</button>
+            <button type="button" class="eu-btn eu-btn--risky" data-tip="Takes it off the timeline" onclick={remove}><Line icon={lineTrash} /> Delete</button>
           </div>
         </form>
       {:else if selected !== null && card !== null}
-        <h3 id="time-card" class="eu-kicker">Selected · {where(selected)}</h3>
+        <h3 id="time-card" class="eu-card-title"><Icon icon={faCircleInfo} /> Selected · {where(selected)}</h3>
         <p class="what">{card.title} <span class="eu-data eu-muted">{card.when}{card.duration === '' ? '' : ` · ${card.duration}`}</span></p>
         {#if alsoWhen !== ''}<p class="eu-data eu-muted">In {calendarName(also ?? engine)}: {alsoWhen}</p>{/if}
         {#if card.text !== ''}<p>{card.text}</p>{/if}
@@ -958,20 +1066,20 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
         {#if card.links.length > 0}
           <p class="eu-row">
             {#each card.links as one (one.url)}
-              <a href={one.url} rel="noopener">{one.label}</a>
+              <a href={ref(one.url, host)} rel="noopener">{one.label}</a>
             {/each}
           </p>
         {/if}
         <div class="eu-row">
           {#if !embed}
             <button type="button" class="eu-btn" onclick={edit}><Icon icon={faPen} /> Edit</button>
-            <button type="button" class="eu-btn" onclick={remove}><Icon icon={faTrash} /> Delete</button>
+            <button type="button" class="eu-btn eu-btn--risky" data-tip="Takes it off the timeline" onclick={remove}><Line icon={lineTrash} /> Delete</button>
           {/if}
           <button type="button" class="eu-btn" onclick={clear}>Close</button>
         </div>
       {:else if track !== null && selectedTrack !== null && !embed}
         {@const index = selectedTrack}
-        <h3 id="time-card" class="eu-kicker">Track {index + 1} of {timeline.tracks.length}</h3>
+        <h3 id="time-card" class="eu-card-title"><Icon icon={faGripLines} /> Track {index + 1} of {timeline.tracks.length}</h3>
         {#key `${index}:${track.name}`}
           <label class="eu-field">
             <span class="eu-label">Name</span>
@@ -1001,11 +1109,11 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
         <div class="eu-row">
           <button type="button" class="eu-btn" disabled={index === 0} onclick={() => shiftTrack(index, -1)}><Icon icon={faArrowUp} /> Move up</button>
           <button type="button" class="eu-btn" disabled={index === timeline.tracks.length - 1} onclick={() => shiftTrack(index, 1)}><Icon icon={faArrowDown} /> Move down</button>
-          <button type="button" class="eu-btn" onclick={() => dropTrack(index)}><Icon icon={faTrash} /> Delete track</button>
+          <button type="button" class="eu-btn eu-btn--risky" data-tip="Takes the track away, with everything on it" onclick={() => dropTrack(index)}><Line icon={lineTrash} /> Delete track</button>
           <button type="button" class="eu-btn" onclick={clear}>Close</button>
         </div>
       {:else}
-        <h3 id="time-card" class="eu-kicker">Nothing selected</h3>
+        <h3 id="time-card" class="eu-card-title"><Icon icon={faCircleInfo} /> Nothing selected</h3>
         <p class="eu-muted">
           {embed ? 'Choose an event or a span to read about it.' : 'Choose an event or a span to read about it and change it, or a track’s name to rename, move or delete the track.'}
         </p>
@@ -1013,7 +1121,7 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     </section>
 
     <section class="eu-card" aria-labelledby="time-about">
-      <h3 id="time-about" class="eu-kicker">This timeline</h3>
+      <h3 id="time-about" class="eu-card-title"><Icon icon={faTimeline} /> This timeline</h3>
       {#if !embed}
         {#key timeline.title}
           <label class="eu-field">
@@ -1038,20 +1146,30 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
             <span class="eu-help" id="time-present-help">Things still going on are drawn as far as this date. Leave it empty to use the latest date on the timeline.</span>
           </label>
         {/key}
-        <div class="eu-row">
-          {#if timeline.calendar !== null}
-            <button type="button" class="eu-btn" onclick={() => useCalendar(null)}>Use the Gregorian calendar</button>
-          {/if}
-          {#if profileCalendarDiffers}
-            <button type="button" class="eu-btn" onclick={() => useCalendar(offered.calendar)}>Use {calendarName(engineFor(offered.calendar))}</button>
-          {/if}
-          {#if offered.reigns !== null}
-            <button type="button" class="eu-btn" onclick={addReigns}><Icon icon={faPlus} /> Add the reigns of {offered.reigns.name}</button>
-          {/if}
-          {#if calendarMaker !== null}
-            <a class="eu-btn" href={calendarMaker} data-same-tab>Make a calendar of your own</a>
-          {/if}
-        </div>
+      {:else}
+        <p><a class="eu-btn" href={timelineLink(base, timeline, true)} target="_top">Open in {siteName}</a></p>
+      {/if}
+    </section>
+  </div>
+
+  {#if !embed}
+    <div class="pairs">
+      <section class="eu-card" aria-labelledby="time-calendar">
+        <h3 id="time-calendar" class="eu-card-title"><Line icon={lineCalendar} /> Calendar</h3>
+        <p class="eu-help">Dates are read and written in {calendarName(engine)}. Load a nation profile that has a calendar in it to date this timeline in your own.</p>
+        {#if timeline.calendar !== null || profileCalendarDiffers || calendarMaker !== null}
+          <div class="eu-row">
+            {#if timeline.calendar !== null}
+              <button type="button" class="eu-btn" onclick={() => useCalendar(null)}>Use the Gregorian calendar</button>
+            {/if}
+            {#if profileCalendarDiffers}
+              <button type="button" class="eu-btn" onclick={() => useCalendar(offered.calendar)}>Use {calendarName(engineFor(offered.calendar))}</button>
+            {/if}
+            {#if calendarMaker !== null}
+              <a class="eu-btn" href={calendarMaker} data-same-tab>Make a calendar of your own</a>
+            {/if}
+          </div>
+        {/if}
         {#if alsoChoices.length > 0}
           <label class="eu-field">
             <span class="eu-label">Second calendar on the axis</span>
@@ -1063,31 +1181,38 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
             </select>
           </label>
         {/if}
+      </section>
+
+      <section class="eu-card" aria-labelledby="time-other">
+        <h3 id="time-other" class="eu-card-title"><Icon icon={faPeopleArrows} /> From elsewhere</h3>
         <form class="eu-stack other" onsubmit={addFromLink}>
           <label class="eu-field">
             <span class="eu-label">Add tracks from another timeline</span>
             <input class="eu-input eu-input--data" bind:value={otherLink} placeholder="Paste its link" autocomplete="off" inputmode="url" aria-describedby="time-other-help" />
           </label>
           <div class="eu-row">
-            <button type="submit" class="eu-btn" disabled={otherLink.trim() === ''}><Icon icon={faPlus} /> Add its tracks</button>
-            <button type="button" class="eu-btn" onclick={addFromProfile}><Icon icon={faFileImport} /> From a profile</button>
+            <button type="submit" class="eu-btn" disabled={otherLink.trim() === ''}><Line icon={linePlus} /> Add its tracks</button>
+            <button type="button" class="eu-btn" onclick={addFromProfile}><Line icon={lineFileImport} /> From a profile</button>
+            <button type="button" class="eu-btn" onclick={importCsv}><Line icon={lineFileImport} /> Import CSV</button>
+            {#if offered.reigns !== null}
+              <button type="button" class="eu-btn" onclick={addReigns}><Line icon={linePlus} /> Add the reigns of {offered.reigns.name}</button>
+            {/if}
           </div>
-          <p class="eu-help" id="time-other-help">A friend's nation beside yours: their tracks join this timeline, and theirs stays as it was.</p>
+          <p class="eu-help" id="time-other-help">A friend's nation beside yours: their tracks join this timeline, and theirs stays as it was. A sheet made with the CSV export comes back the same way.</p>
         </form>
-      {:else}
-        <p><a class="eu-btn" href={timelineLink(base, timeline, true)} target="_top">Open in {siteName}</a></p>
-      {/if}
-    </section>
-  </div>
+      </section>
+    </div>
 
-  {#if !embed}
-    <section class="eu-stack" aria-labelledby="time-take">
-      <h3 id="time-take" class="eu-visually-hidden">Share and save</h3>
+    <!-- Two cards, as in Governmint: "Save & share" keeps the timeline or passes it on;
+         "Export" hands it over as text, in the formats other places take. -->
+    <section class="eu-card" aria-labelledby="time-share">
+      <h3 id="time-share" class="eu-card-title"><Icon icon={faShareNodes} /> Save &amp; share</h3>
       <ShareButtons
         url={fits ? link : base}
         title={name}
         text={`${description.summary} Made with ${siteName}.`}
         description={() => descriptionText(description)}
+        markdown={() => timelineMarkdown(story.present, engine, fits ? link : null, siteName)}
         picture={() => {
           const made = picture();
           return svgToPicture(made.svg, { width: 1200, height: 630, background: made.background });
@@ -1101,38 +1226,12 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
                 ? "That is only the link to Time. This timeline has pictures, and pictures can't ride in a link: save the profile file and share that."
                 : 'That is only the link to Time. This timeline is too long to ride in a link: save the profile file and share that.',
         }}
-      />
-      <div class="eu-row">
-        <button type="button" class="eu-btn" data-click="bounce" onclick={saveSvg}><Icon icon={faDownload} /> SVG</button>
-        <button type="button" class="eu-btn" data-click="bounce" onclick={() => savePicture('image/png')}><Icon icon={faDownload} /> PNG</button>
-        <button type="button" class="eu-btn" data-click="bounce" onclick={() => savePicture('image/webp')}><Icon icon={faDownload} /> WebP</button>
-        <label class="size">
-          <span class="eu-visually-hidden">Size of the PNG or WebP</span>
-          <select class="eu-select" bind:value={pictureSize}>
-            <option value="own">Picture as on screen</option>
-            {#each PICTURE_SIZES as size (size.id)}
-              <option value={size.id}>{size.name}, {size.width} × {size.height}</option>
-            {/each}
-          </select>
-        </label>
-        <button type="button" class="eu-btn" data-click="bounce" onclick={saveCsv}><Icon icon={faDownload} /> CSV</button>
-        <button type="button" class="eu-btn" onclick={print}><Icon icon={faPrint} /> Print</button>
-        <label class="size">
-          <span class="eu-visually-hidden">How many sheets to print across</span>
-          <select class="eu-select" bind:value={sheetCount}>
-            {#each SHEET_CHOICES as count (count)}
-              <option value={count}>{count === 1 ? 'On 1 sheet' : `Across ${count} sheets`}</option>
-            {/each}
-          </select>
-        </label>
-        <button type="button" class="eu-btn" onclick={importCsv}><Icon icon={faFileImport} /> Import CSV</button>
-        <button type="button" class="eu-btn" onclick={copyWiki}><Icon icon={faTable} /> Copy wiki table</button>
-        <button type="button" class="eu-btn" onclick={copyEmbed}><Icon icon={faCode} /> Copy embed code</button>
+      >
         <ProfileButtons profile={saved} onload={loaded} onerror={(errors) => toast(errors[0]?.message ?? "That file isn't a nation profile. Pick one that ends in .eurth.json.")} />
-      </div>
+      </ShareButtons>
       <p class="eu-help">
         {#if problem === null}
-          The link holds the whole timeline, and the downloads show what is on screen now. The profile file carries your nation from one Eurth tool to the next; nothing is kept in this browser.
+          The link holds the whole timeline, so it brings this timeline back exactly. The profile file carries your nation from one Eurth tool to the next. Nothing is kept in this browser.
         {:else if problem === 'pictures'}
           This timeline has pictures on its cards, and pictures can't ride in a link. Save it as a profile file: that holds all of it, pictures included, and opens here again. Nothing is kept in
           this browser.
@@ -1141,11 +1240,23 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
         {/if}
       </p>
     </section>
+
+    <section class="eu-card" aria-labelledby="time-export">
+      <h3 id="time-export" class="eu-card-title"><Icon icon={faFileExport} /> Export</h3>
+      <ExportPanel name={slug} {formats} />
+      {#if embedProblem !== null}
+        <p class="eu-help">
+          {embedProblem === 'pictures'
+            ? "A timeline with pictures can't be embedded: an embed carries the timeline in its link, and pictures can't ride in a link."
+            : 'This timeline is too long to embed: an embed carries the timeline in its link.'}
+        </p>
+      {/if}
+    </section>
   {/if}
 
   {#if !embed && !empty}
     <section class="eu-card" aria-labelledby="time-check">
-      <h3 id="time-check" class="eu-kicker">Reality check</h3>
+      <h3 id="time-check" class="eu-card-title"><Icon icon={faScaleBalanced} /> Reality check</h3>
       {#if findings.length === 0}
         <p>Nothing stands out against how long things have really taken. That is not the same as believable: the <a href="/guide/">guide</a> has the rest.</p>
       {:else}
@@ -1156,8 +1267,8 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
               <p>{finding.message}</p>
               {#if finding.refs.length > 0}
                 <div class="eu-row">
-                  {#each finding.refs.slice(0, 4) as ref (`${ref.kind}${ref.kind === 'era' ? '' : ref.track}-${ref.index}`)}
-                    <button type="button" class="eu-btn eu-btn--quiet" onclick={() => show(ref)}>Show {titleAt(ref)}</button>
+                  {#each finding.refs.slice(0, 4) as one (`${one.kind}${one.kind === 'era' ? '' : one.track}-${one.index}`)}
+                    <button type="button" class="eu-btn eu-btn--quiet" onclick={() => show(one)}>Show {titleAt(one)}</button>
                   {/each}
                 </div>
               {/if}
@@ -1170,7 +1281,7 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
   {/if}
 
   <section class="eu-card words" aria-labelledby="time-words">
-    <h3 id="time-words" class="eu-kicker">The timeline in words</h3>
+    <h3 id="time-words" class="eu-card-title"><Icon icon={faAlignLeft} /> The timeline in words</h3>
     <p>{description.summary}</p>
     {#if description.eras.length > 0}
       <h4>Eras</h4>
@@ -1229,6 +1340,14 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
     margin: 0;
     font: var(--type-title);
     overflow-wrap: anywhere;
+  }
+
+  /* Two cards side by side: the calendar, and what comes in from elsewhere. */
+  .pairs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
   }
 
   .heading p,
@@ -1397,6 +1516,7 @@ import { moveInTime, shiftDate, stepDate, type Part } from './shift';
 
   @media (max-width: 800px) {
     .below,
+    .pairs,
     .pair,
     .words li {
       grid-template-columns: minmax(0, 1fr);

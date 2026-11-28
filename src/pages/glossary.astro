@@ -1,10 +1,18 @@
 ---
-// The glossary: each term has an id to link to, and the whole set is given to search engines
-// as a DefinedTermSet.
+// The glossary: each term a card with an id to link to and, where one helps, a small timeline
+// drawn by the tool's own code. The whole set is given to search engines as a DefinedTermSet.
 import { definedTermSet } from '@eurth/style/build';
 import Page from '@eurth/style/components/Page.astro';
+import PageHead from '@eurth/style/components/PageHead.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
+import { TERM_FIGURES } from '../content/figures';
 import { GLOSSARY_DESCRIPTION, GLOSSARY_TITLE, TERMS } from '../content/glossary';
+import { pictureSrc, termPicture } from '../content/pictures';
+
+// The terms that are not English say which language they are, for whoever hears them read out.
+const langOf = (id: string) => (id === 'longue-duree' ? 'fr' : id.startsWith('terminus') || id === 'floruit' || id === 'circa' ? 'la' : undefined);
+const terms = TERMS.map((term) => ({ term, art: TERM_FIGURES[term.id] ? termPicture(TERM_FIGURES[term.id]!) : null }));
 ---
 
 <Page
@@ -14,24 +22,29 @@ import { GLOSSARY_DESCRIPTION, GLOSSARY_TITLE, TERMS } from '../content/glossary
   crumbs={[{ name: 'Glossary', path: '/glossary/' }]}
   jsonld={[definedTermSet(site, { name: GLOSSARY_TITLE, path: '/glossary/', terms: [...TERMS] })]}
 >
-  <article class="eu-prose">
-    <p class="eu-kicker">Glossary</p>
-    <h1>{GLOSSARY_TITLE}</h1>
-    <p class="eu-lead">
+  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
+  <PageHead site={site} kicker="Glossary" title={GLOSSARY_TITLE}>
+    <Fragment slot="lead">
       The words Time uses, and the ones historians use for the same things, in a sentence or two each. See the <a href="/guide/">guide</a> for how they fit together, or go straight to
       the <a href="/">timeline</a>.
-    </p>
-    <dl>
-      {
-        TERMS.map((term) => (
-          <>
-            <dt id={term.id} lang={term.id === 'longue-duree' ? 'fr' : term.id.startsWith('terminus') || term.id === 'floruit' || term.id === 'circa' ? 'la' : undefined}>
-              {term.term}
-            </dt>
-            <dd>{term.definition}</dd>
-          </>
-        ))
-      }
-    </dl>
-  </article>
+    </Fragment>
+  </PageHead>
+  <dl class="eu-terms">
+    {
+      terms.map(({ term, art }) => (
+        <div class="eu-term" id={term.id}>
+          <dt lang={langOf(term.id)}>{term.term}</dt>
+          <dd>
+            {art && (
+              <div class="eu-term-art">
+                <img src={pictureSrc(art)} alt={art.alt} width={art.width} height={art.height} loading="lazy" />
+              </div>
+            )}
+            <span>{term.definition}</span>
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
 </Page>

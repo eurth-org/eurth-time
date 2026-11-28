@@ -1,3 +1,4 @@
+import { pictureFilename } from '@eurth/style';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES, exampleById } from '../src/content/examples';
 import { clampView, fitView, zoomView, type View } from '../src/tool/axis';
@@ -14,7 +15,7 @@ import { normalizeTimeline } from '../src/tool/normalize';
 import { addedLine, mergeTimeline } from '../src/tool/ops';
 import { SHEET_AXIS, SHEET_CHOICES, printSheets, sheetViews } from '../src/tool/print';
 import { encodeDate } from '../src/tool/fuzzy';
-import { escapeXml, fileSlug, pictureName, timelineSvg } from '../src/tool/svg';
+import { escapeXml, fileSlug, timelineSvg } from '../src/tool/svg';
 import { timelineWikitext, wikiLink, wikiText } from '../src/tool/wikitext';
 import { between, gregorian, random } from './helpers/engines';
 import { TEST_THEME, readCsv, readXml } from './helpers/theme';
@@ -151,12 +152,13 @@ describe('the picture', () => {
     expect(fileSlug('')).toBe('timeline');
     expect(fileSlug('???', 'export')).toBe('export');
     expect(fileSlug('../../etc/passwd')).toBe('etc-passwd');
-    // A picture is named for what the browser really made.
-    expect(pictureName('khara', undefined, 'image/png')).toBe('khara.png');
-    expect(pictureName('khara', 'square', 'image/webp')).toBe('khara-square.webp');
-    expect(pictureName('khara', '', 'image/webp')).toBe('khara.webp');
-    expect(pictureName('khara', 'story', 'image/png')).toBe('khara-story.png');
-    expect(pictureName('khara', undefined, '')).toBe('khara.png');
+    // A picture is named for what the browser really made, by the suite's helper: asked for a
+    // WebP, a browser that can't make one hands back a PNG, and the name and a note say so.
+    expect(pictureFilename('khara', { type: 'image/png' })).toEqual({ filename: 'khara.png', type: 'image/png', note: null });
+    expect(pictureFilename('khara-square', { type: 'image/webp' }, 'image/webp')).toEqual({ filename: 'khara-square.webp', type: 'image/webp', note: null });
+    const fallback = pictureFilename('khara-story', { type: 'image/png' }, 'image/webp');
+    expect(fallback.filename).toBe('khara-story.png');
+    expect(fallback.note).toMatch(/WebP/);
   });
 });
 

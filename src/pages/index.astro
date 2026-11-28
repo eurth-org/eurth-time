@@ -1,14 +1,19 @@
 ---
 // The timeline, and under it what search engines and newcomers both want: what it is, how to
 // use it, and answers to the usual questions (also given to search engines as structured data).
-import { faqPage, launchedTools, webApplication } from '@eurth/style/build';
+import { faqPage, launchedTools, ref, webApplication } from '@eurth/style/build';
+import { faChartGantt } from '@fortawesome/free-solid-svg-icons';
 import Page from '@eurth/style/components/Page.astro';
+import ThanksItem from '@eurth/style/components/ThanksItem.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
 import Timeline from '../tool/Timeline.svelte';
 
 // What this site says about another tool is decided here, when it is built: the calendar maker
-// is named only once its own door has opened.
-const calendarMaker = launchedTools().find((tool) => tool.id === 'cal')?.url ?? null;
+// is named only once its own door has opened. Its address says where the visitor came from, as
+// every link to another site does.
+const calendarTool = launchedTools().find((tool) => tool.id === 'cal');
+const calendarMaker = calendarTool ? ref(calendarTool.url, site.host) : null;
 
 const faq = [
   { q: 'Is Time free?', a: 'Yes. There is no account, no watermark and no paid tier. It is made by the Eurth worldbuilding community for anyone who needs it.' },
@@ -33,11 +38,13 @@ const faq = [
   site={site}
   jsonld={[
     webApplication(site, {
-      featureList: ['Tracks for nations, dynasties and a shared world', 'Dates in your own calendar', 'Uncertain dates', 'Zoom from millennia to days', 'Link that holds the timeline', 'SVG, PNG, CSV and wiki table exports', 'Nation profile file'],
+      featureList: ['Tracks for nations, dynasties and a shared world', 'Dates in your own calendar', 'Uncertain dates', 'Zoom from millennia to days', 'Link that holds the timeline', 'SVG, PNG and WebP pictures', 'Markdown, wiki table and CSV exports', 'Nation profile file'],
     }),
     faqPage(faq),
   ]}
 >
+  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
   <div class="eu-stack">
     <header class="eu-stack intro">
       <p class="eu-kicker">Time, by Eurth</p>
@@ -51,11 +58,11 @@ const faq = [
     <section class="eu-prose">
       <h2>How it works</h2>
       <ol>
-        <li>Add a track for each thing whose story you are telling: a nation, a ruling house, the world they share.</li>
+        <li>Add a track for each thing whose story you are telling: a nation, a ruling house, the world they share. Or press Random, and change what comes out.</li>
         <li>Add spans for what lasted (a reign, a war, the life of a state) and events for what happened on a date. Type dates as you would write them.</li>
         <li>Drag to slide through time, and zoom with the buttons, with a pinch, or with Ctrl and the wheel. The labels on the axis come and go as they find room.</li>
         <li>Choose anything to read its card, change it or link it to a forum thread or a wiki page.</li>
-        <li>Copy the link, download the picture, or take the history to your wiki as a table.</li>
+        <li>Copy the link, download the picture, or take the history to the forum as Markdown and to your wiki as a table.</li>
       </ol>
       <p>
         Not sure what to put on it? The <a href="/guide/">guide</a> explains how to build a history that convinces, the <a href="/glossary/">glossary</a> has the words, and there are{' '}
@@ -76,7 +83,8 @@ const faq = [
     </section>
   </div>
 
-  <Fragment slot="inspirations">Time owes its layout to Joseph Priestley, who drew lives as bars along a line of years in 1765.</Fragment>
+  <!-- Time's own line of the footer's "With thanks": whose work it stands on. -->
+  <ThanksItem slot="thanks" icon={faChartGantt}>Time owes its layout to Joseph Priestley, who drew lives as bars along a line of years in 1765.</ThanksItem>
 </Page>
 
 <style>

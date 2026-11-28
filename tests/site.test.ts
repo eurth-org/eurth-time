@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createProfile, getSection, parseProfile, serialiseProfile, setSection, validateProfile } from '@eurth/profile';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../src/content/examples';
+import { GUIDE_FIGURES, TERM_FIGURES } from '../src/content/figures';
 import { TERMS } from '../src/content/glossary';
 import { DURATIONS, GUIDE_SECTIONS, SOURCES } from '../src/content/guide';
 import { describeTimeline } from '../src/tool/describe';
@@ -76,7 +77,7 @@ describe.skipIf(!built)('the timeline page, before any script runs', () => {
     const index = page('');
     const embed = page('embed');
     expect(index).toContain('<h1');
-    for (const label of ['Add event', 'Add span', 'Add era', 'Add track', 'Undo', 'Redo', 'WebP', 'Print', 'Import CSV', 'Add its tracks', 'From a profile', 'Copy wiki table', 'Copy embed code', 'Load profile', 'Save profile', 'Copy link', 'Copy description']) {
+    for (const label of ['Add event', 'Add span', 'Add era', 'Add track', 'Undo', 'Redo', 'WebP', 'Print', 'Import CSV', 'Add its tracks', 'From a profile', 'Random', 'Start again', 'Download as', 'Save & share', 'Copy Markdown', 'Wiki table', 'Copy text', 'Load profile', 'Save profile', 'Copy link', 'Copy description']) {
       expect(text(index), label).toContain(label);
       expect(text(embed), label).not.toContain(label);
     }
@@ -87,10 +88,123 @@ describe.skipIf(!built)('the timeline page, before any script runs', () => {
   });
 });
 
+// What the handbook asks of every tool since @eurth/style 1.4 to 1.11, looked for in the markup
+// itself. The suite's own checks look at the whole file, in which the stylesheet names every
+// class; these leave the stylesheet out, so a class only counts where a page really uses it.
+describe.skipIf(!built)("the suite's parts, in the markup", () => {
+  const markup = (path: string): string => page(path).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
+  const mark = readFileSync(join(import.meta.dirname, '..', 'src', 'assets', 'mark.svg'), 'utf8').trim();
+  const yurt = readFileSync(join(import.meta.dirname, '..', 'node_modules', '@eurth', 'style', 'src', 'assets', 'eurth-yurt.svg'), 'utf8');
+
+  it("wears Time's own mark, with the yurt in it as it is, on every page and as its icon", () => {
+    // The yurt's two shapes, point for point: placed and scaled, never redrawn.
+    const paths = [...yurt.matchAll(/<path d="([^"]+)"/g)].map((found) => found[1]!);
+    expect(paths).toHaveLength(2);
+    for (const path of paths) expect(mark).toContain(`d="${path}"`);
+    // Scaled the same both ways, so it is not stretched.
+    expect(mark).toMatch(/scale\(0\.\d+\)/);
+    for (const path of ['', 'examples', 'guide', 'glossary', 'embed']) {
+      const html = markup(path);
+      expect(html.match(/class="eu-yurt eu-mark"/g) ?? [], path).toHaveLength(1);
+      expect(html, path).toContain(`d="${paths[0]}"`);
+    }
+    expect(readFileSync(join(dist, '404.html'), 'utf8')).toContain('class="eu-yurt eu-mark"');
+    expect(readFileSync(join(dist, 'favicon.svg'), 'utf8').trim()).toBe(mark);
+  });
+
+  it('lays the tool out in sections, each under a heading with an icon', () => {
+    const html = markup('');
+    const titles = [...html.matchAll(/<h[23] [^>]*class="eu-card-title[^"]*"[^>]*>([\s\S]*?)<\/h[23]>/g)].map((found) => found[1]!);
+    expect(titles.length).toBeGreaterThanOrEqual(8);
+    for (const title of titles) expect(title, text(title)).toMatch(/<svg/);
+    const names = titles.map((title) => text(title).trim());
+    for (const name of ['History of the Oriental Coast', 'Nothing selected', 'This timeline', 'Calendar', 'From elsewhere', 'Save & share', 'Export', 'Reality check', 'The timeline in words']) expect(names).toContain(name);
+    // The embed page has the same headings for what it shows, and none for what it leaves out.
+    const embed = [...markup('embed').matchAll(/<h[23] [^>]*class="eu-card-title[^"]*"[^>]*>([\s\S]*?)<\/h[23]>/g)].map((found) => text(found[1]!).trim());
+    expect(embed).toEqual(['A timeline', 'Nothing selected', 'This timeline', 'The timeline in words']);
+  });
+
+  it('opens its toolbar with Random, which asks before it replaces work', () => {
+    const html = markup('');
+    expect(html).toMatch(/id="eu-random-title-\d+"/);
+    expect(html.indexOf('Random')).toBeLessThan(html.indexOf('Start again'));
+    expect(text(html)).toContain('Roll a random timeline?');
+    expect(markup('embed')).not.toMatch(/eu-random-title/);
+  });
+
+  it('lets a timeline leave through "Save & share" and "Export", Markdown first', () => {
+    const html = markup('');
+    const share = html.slice(html.indexOf('id="time-share"'), html.indexOf('id="time-export"'));
+    const order = ['Copy link', 'Share', 'Copy picture', 'Copy description', 'Copy Markdown', 'Load profile', 'Save profile'].map((label) => share.indexOf(`${label}</`) >= 0 ? share.indexOf(`${label}</`) : share.indexOf(label));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text(share)).toContain('Nothing is kept in this browser.');
+    const exported = html.slice(html.indexOf('id="time-export"'), html.indexOf('id="time-check"'));
+    const formats = ['Markdown', 'Wiki table', 'CSV', 'Embed'].map((label) => exported.indexOf(label));
+    expect(formats.every((at) => at >= 0)).toBe(true);
+    expect([...formats].sort((a, b) => a - b)).toEqual(formats);
+    // The text itself is there to read: the starting example as Markdown, ending with its link.
+    expect(text(exported)).toContain('# History of the Oriental Coast');
+    expect(text(exported)).toContain('[Open this timeline in Time](https://time.eurth.org/)');
+    // The picture's own downloads sit with the picture.
+    const chart = html.slice(html.indexOf('id="time-name"'), html.indexOf('id="time-card"'));
+    expect(text(chart)).toMatch(/Download as\s+SVG\s+PNG\s+WebP/);
+  });
+
+  it('marks what throws work away', () => {
+    const html = markup('');
+    // Nothing has been made yet when the page opens, so Start again is not yet a risk.
+    expect(html).not.toMatch(/eu-btn--risky[^>]*>[^<]*(?:<[^>]+>)*\s*Start again/);
+    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'tool', 'Timeline.svelte'), 'utf8');
+    expect(source.match(/eu-btn--risky/g)!.length).toBeGreaterThanOrEqual(4);
+    for (const tip of ['Clears the whole timeline', 'Takes it off the timeline', 'Takes the track away, with everything on it']) expect(source).toContain(tip);
+  });
+
+  it('opens each written page with the shared head, and shows what it explains', () => {
+    for (const path of ['guide', 'glossary', 'examples']) {
+      const html = markup(path);
+      expect(html.match(/<header class="eu-pagehead/g) ?? [], path).toHaveLength(1);
+      expect(html, path).toContain('class="eu-crumbs"');
+      expect(html.match(/<h1/g) ?? [], path).toHaveLength(1);
+    }
+    const guide = markup('guide');
+    expect(guide).toContain('class="eu-pagehead-art"');
+    expect(guide.match(/<figure class="eu-figure/g) ?? []).toHaveLength(GUIDE_FIGURES.length);
+    expect(guide.match(/class="eu-verdict eu-verdict--good"/g) ?? []).toHaveLength(GUIDE_FIGURES.filter((figure) => figure.verdict === 'good').length);
+    expect(guide.match(/class="eu-verdict eu-verdict--bad"/g) ?? []).toHaveLength(GUIDE_FIGURES.filter((figure) => figure.verdict === 'bad').length);
+    for (const part of ['class="eu-article"', 'class="eu-toc"', 'class="eu-note"', 'class="eu-next"']) expect(guide, part).toContain(part);
+    for (const figure of GUIDE_FIGURES) expect(text(guide), figure.id).toContain(figure.caption);
+    // Every figure opens in the tool, as the timeline it shows.
+    const opened = [...guide.matchAll(/<div class="eu-figure-art">\s*<a href="([^"]+)"/g)].map((found) => timelineFromLink(found[1]!.replace(/&amp;|&#38;/g, '&'))?.timeline);
+    expect(opened).toEqual(GUIDE_FIGURES.map((figure) => figure.timeline));
+    expect(markup('glossary').match(/class="eu-term-art"/g) ?? []).toHaveLength(Object.keys(TERM_FIGURES).length);
+    expect(markup('examples').match(/class="eu-tile-art"/g) ?? []).toHaveLength(EXAMPLES.length);
+    // Every picture says what it shows.
+    for (const path of ['guide', 'glossary', 'examples']) {
+      for (const found of markup(path).matchAll(/<img [^>]*>/g)) expect(found[0], path).toMatch(/ alt="[^"]{20,}"/);
+    }
+  });
+
+  it('names the calendar maker only once its door has opened, and then says where the visitor came from', () => {
+    // What the page says is decided when it is built, so this holds on any day: before the door
+    // there is no such link, and after it the link carries ?ref= and stays in the same tab.
+    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'pages', 'index.astro'), 'utf8');
+    expect(source).toContain("launchedTools().find((tool) => tool.id === 'cal')");
+    expect(source).toContain('ref(calendarTool.url, site.host)');
+    const links = [...markup('').matchAll(/<a\s[^>]*href="(https:\/\/cal\.eurth\.org[^"]*)"[^>]*>\s*Make a calendar of your own/g)].map((found) => found[1]!);
+    for (const link of links) expect(link).toBe('https://cal.eurth.org/?ref=time.eurth.org');
+    expect(links.length).toBeLessThanOrEqual(1);
+  });
+
+  it('thanks whose work it stands on, in the footer', () => {
+    expect(markup('')).toMatch(/class="eu-thanks-icon"[\s\S]*?Joseph Priestley/);
+  });
+});
+
 describe.skipIf(!built)('the other pages', () => {
   it('link each example into the tool, in its own calendar', () => {
     const html = page('examples');
-    const links = [...html.matchAll(/<a class="eu-card" href="([^"]+)"/g)].map((found) => found[1]!.replace(/&amp;|&#38;/g, '&'));
+    const links = [...html.matchAll(/<a class="eu-tile" href="([^"]+)"/g)].map((found) => found[1]!.replace(/&amp;|&#38;/g, '&'));
     expect(links.length).toBe(EXAMPLES.length);
     expect(links[0]).toBe('/');
     EXAMPLES.slice(1).forEach((example, i) => {
@@ -121,7 +235,7 @@ describe.skipIf(!built)('the other pages', () => {
 
   it('carry the glossary, with an anchor for every term', () => {
     const html = page('glossary');
-    for (const term of TERMS) expect(html).toContain(`<dt id="${term.id}"`);
+    for (const term of TERMS) expect(html).toMatch(new RegExp(`<div class="eu-term" id="${term.id}"[^>]*>\\s*<dt`));
     expect(html).toContain('"@type":"DefinedTermSet"');
     expect(html).toContain('lang="fr"');
   });

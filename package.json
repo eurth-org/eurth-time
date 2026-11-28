@@ -1,7 +1,7 @@
 {
   "name": "eurth-time",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Time: history timelines for fictional worlds, dated in the world's own calendar. For time.eurth.org.",
   "license": "Apache-2.0",
@@ -12,14 +12,16 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "npm run build && wrangler dev",
-    "check": "astro check",
+    "check": "astro check && svelte-check",
     "test": "vitest run",
     "axe": "eurth-axe dist",
+    "smoke": "eurth-smoke",
     "images": "node tools/make-images.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "svelte-check": "^4.7.8",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0",
     "wrangler": "^4.162.0"

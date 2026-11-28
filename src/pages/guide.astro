@@ -1,15 +1,34 @@
 ---
-// The guide: how to build a believable history, with sources and the day it was last brought
-// up to date. The words are data (src/content/guide.ts), so the tests can hold them to the
-// house rules; this page lays them out.
+// The guide: how to build a believable history, with pictures of what it explains, sources and
+// the day it was last brought up to date. The words are data (src/content/guide.ts), so the
+// tests can hold them to the house rules; this page lays them out. The pictures are drawn at
+// build time by the tool's own code, and each opens in the tool.
 import { article, ref, wikipedia } from '@eurth/style/build';
+import Figure from '@eurth/style/components/Figure.astro';
+import Line from '@eurth/style/components/Line.astro';
+import Note from '@eurth/style/components/Note.astro';
 import Page from '@eurth/style/components/Page.astro';
+import PageHead from '@eurth/style/components/PageHead.astro';
+import Toc from '@eurth/style/components/Toc.astro';
+import { lineEdit } from '@eurth/style/line';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
+import { EXAMPLES } from '../content/examples';
+import { GUIDE_FIGURES } from '../content/figures';
 import { CHECKLIST, DURATIONS, GUIDE_DESCRIPTION, GUIDE_LEAD, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED, SOURCES } from '../content/guide';
+import { examplePicture, figurePicture, openHref, pictureSrc } from '../content/pictures';
 
-const updatedText = new Date(`${GUIDE_UPDATED}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const kinds = [...new Set(DURATIONS.map((row) => row.kind))];
 const sourceLink = (source: (typeof SOURCES)[number]) => (source.url ? ref(source.url, site.host) : source.wikipedia ? wikipedia(source.wikipedia, site.host) : null);
+const head = examplePicture(EXAMPLES[0]!, 520);
+// A figure that has the column to itself is drawn wider, so its words stay the size they are beside another.
+const figuresOf = (section: string) => {
+  const own = GUIDE_FIGURES.filter((figure) => figure.section === section);
+  return own.map((figure) => ({ figure, picture: figurePicture(figure.timeline, own.length === 1), href: openHref(figure.timeline) }));
+};
+// The first section with pictures says that they open in the tool.
+const firstPictured = GUIDE_SECTIONS.find((section) => figuresOf(section.id).length > 0)?.id;
+const contents = [...GUIDE_SECTIONS.map((section) => ({ id: section.id, label: section.heading })), { id: 'checklist', label: 'Before you show it to anyone' }, { id: 'sources', label: 'Sources' }];
 ---
 
 <Page
@@ -19,92 +38,116 @@ const sourceLink = (source: (typeof SOURCES)[number]) => (source.url ? ref(sourc
   crumbs={[{ name: 'Guide', path: '/guide/' }]}
   jsonld={[article(site, { headline: GUIDE_TITLE, path: '/guide/', description: GUIDE_DESCRIPTION, updated: GUIDE_UPDATED })]}
 >
-  <article class="eu-prose">
-    <p class="eu-kicker">Guide</p>
-    <h1>{GUIDE_TITLE}</h1>
-    <p class="eu-lead">{GUIDE_LEAD}</p>
+  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
+  <PageHead site={site} kicker="Guide" title={GUIDE_TITLE} updated={GUIDE_UPDATED} lead={GUIDE_LEAD}>
+    <img slot="art" src={pictureSrc(head)} alt={head.alt} width={head.width} height={head.height} />
+  </PageHead>
 
-    {
-      GUIDE_SECTIONS.map((section) => (
-        <>
-          <h2 id={section.id}>{section.heading}</h2>
-          {section.paragraphs.map((paragraph) => (
-            <p>{paragraph}</p>
-          ))}
-          {section.points && (
-            <ul>
-              {section.points.map((point) => (
-                <li>{point}</li>
-              ))}
-            </ul>
-          )}
-          {section.id === 'durations' && (
-            <div class="eu-scroll" tabindex="0" role="group" aria-label="How long things really take">
-              <table>
-                <caption>How long things really took. The numbers in brackets point to the sources below.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">What</th>
-                    <th scope="col">How long</th>
-                    <th scope="col">Worth knowing</th>
-                  </tr>
-                </thead>
-                {kinds.map((kind) => (
-                  <tbody>
-                    <tr>
-                      <th scope="colgroup" colspan="3">
-                        {kind}
-                      </th>
-                    </tr>
-                    {DURATIONS.filter((row) => row.kind === kind).map((row) => (
-                      <tr>
-                        <th scope="row">{row.what}</th>
-                        <td class="eu-data">{row.took}</td>
-                        <td>
-                          {row.note}{' '}
-                          {row.sources.map((id) => (
-                            <a href={`#source-${id}`} aria-label={`Source ${SOURCES.findIndex((source) => source.id === id) + 1}`}>
-                              [{SOURCES.findIndex((source) => source.id === id) + 1}]
-                            </a>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                ))}
-              </table>
-            </div>
-          )}
-        </>
-      ))
-    }
-
-    <h2 id="checklist">Before you show it to anyone</h2>
-    <ul>
-      {CHECKLIST.map((question) => <li>{question}</li>)}
-    </ul>
-
-    <h2 id="try">Try it</h2>
-    <p>
-      Open the <a href="/">timeline</a> and start with one track and three events, or begin from one of the <a href="/examples/">examples</a>. The{' '}
-      <a href="/glossary/">glossary</a> explains the terms. When the history holds together, give it a world to belong to: <a href="https://eurth.org">Eurth</a> has one.
-    </p>
-
-    <h2 id="sources">Sources</h2>
-    <ol>
+  <div class="eu-article">
+    <article class="eu-prose">
       {
-        SOURCES.map((source) => {
-          const href = sourceLink(source);
+        GUIDE_SECTIONS.map((section) => {
+          const figures = figuresOf(section.id);
           return (
-            <li id={`source-${source.id}`}>
-              {source.citation} {href && <a href={href}>{source.url ? 'Open the site' : 'Read on Wikipedia'}<span class="eu-visually-hidden">: {source.wikipedia ?? source.citation}</span></a>}
-            </li>
+            <>
+              <h2 id={section.id}>{section.heading}</h2>
+              {section.paragraphs.map((paragraph) => (
+                <p>{paragraph}</p>
+              ))}
+              {section.points && (
+                <ul>
+                  {section.points.map((point) => (
+                    <li>{point}</li>
+                  ))}
+                </ul>
+              )}
+              {figures.length > 0 && (
+                <div class:list={[figures.length > 1 && 'eu-figures']}>
+                  {figures.map(({ figure, picture, href }) => (
+                    <Figure caption={figure.caption} verdict={figure.verdict}>
+                      <a href={href}>
+                        <img src={pictureSrc(picture)} alt={picture.alt} width={picture.width} height={picture.height} loading="lazy" />
+                      </a>
+                    </Figure>
+                  ))}
+                </div>
+              )}
+              {section.id === firstPictured && <Note>Every picture here opens in the timeline, so you can change it and see for yourself.</Note>}
+              {section.id === 'durations' && (
+                <div class="eu-scroll" tabindex="0" role="group" aria-label="How long things really take">
+                  <table>
+                    <caption>How long things really took. The numbers in brackets point to the sources below.</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">What</th>
+                        <th scope="col">How long</th>
+                        <th scope="col">Worth knowing</th>
+                      </tr>
+                    </thead>
+                    {kinds.map((kind) => (
+                      <tbody>
+                        <tr>
+                          <th scope="colgroup" colspan="3">
+                            {kind}
+                          </th>
+                        </tr>
+                        {DURATIONS.filter((row) => row.kind === kind).map((row) => (
+                          <tr>
+                            <th scope="row">{row.what}</th>
+                            <td class="eu-data">{row.took}</td>
+                            <td>
+                              {row.note}{' '}
+                              {row.sources.map((id) => (
+                                <a href={`#source-${id}`} aria-label={`Source ${SOURCES.findIndex((source) => source.id === id) + 1}`}>
+                                  [{SOURCES.findIndex((source) => source.id === id) + 1}]
+                                </a>
+                              ))}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    ))}
+                  </table>
+                </div>
+              )}
+            </>
           );
         })
       }
-    </ol>
-    <p class="eu-muted">Last updated <time datetime={GUIDE_UPDATED}>{updatedText}</time>.</p>
-  </article>
+
+      <h2 id="checklist">Before you show it to anyone</h2>
+      <ul>
+        {CHECKLIST.map((question) => <li>{question}</li>)}
+      </ul>
+
+      <h2 id="sources">Sources</h2>
+      <ol>
+        {
+          SOURCES.map((source) => {
+            const href = sourceLink(source);
+            return (
+              <li id={`source-${source.id}`}>
+                {source.citation} {href && <a href={href}>{source.url ? 'Open the site' : 'Read on Wikipedia'}<span class="eu-visually-hidden">: {source.wikipedia ?? source.citation}</span></a>}
+              </li>
+            );
+          })
+        }
+      </ol>
+    </article>
+    <Toc items={contents} />
+  </div>
+
+  <div class="eu-next">
+    <div class="eu-next-words">
+      <h2 id="try">Try it</h2>
+      <p>
+        Start with one track and three events, or begin from one of the <a href="/examples/">examples</a>. The <a href="/glossary/">glossary</a> explains the terms. When the history holds
+        together, give it a world to belong to: <a href={ref('https://eurth.org/', site.host)}>Eurth</a> has one.
+      </p>
+    </div>
+    <a class="eu-btn eu-btn--primary" href="/"><Line icon={lineEdit} /> Open the timeline</a>
+  </div>
 </Page>
 
 <style>

@@ -4,6 +4,7 @@
 // the link: /embed/?t=…&cal=…  It is a page like any other, so it works when opened by itself.
 import Page from '@eurth/style/components/Page.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
 import Timeline from '../tool/Timeline.svelte';
 ---
 
@@ -13,6 +14,8 @@ import Timeline from '../tool/Timeline.svelte';
   description="A history timeline made with Time, to read where it is embedded: slide through it, zoom, and choose an event or a span to see its card."
   crumbs={[{ name: 'Embedded timeline', path: '/embed/' }]}
 >
+  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
   <div class="eu-stack">
     <header class="eu-stack intro">
       <p class="eu-kicker">Made with Time</p>

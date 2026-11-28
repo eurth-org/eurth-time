@@ -6,25 +6,37 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**The tool is built, at 0.3.0, and CI is green on `main`: types, build, tests, axe, the smoke test in a real browser, and Lighthouse. It waits for its door: 17 December 2026, 00:00 in Brussels.** What is left is under "Before the door" (none of it is building) and under "Later" (one thing, decided against for now).
+**The tool is built, at 0.4.0, on `@eurth/style` 1.11.0, and every rule of that handbook has been gone through against it (28 November 2026). It waits for its door: 17 December 2026, 00:00 in Brussels.** Nothing is left to build. What stands between Time and its door is under "Before the door": two things only Stijn can do, and three that can't be checked from a desk.
 
-Before any change: `npm install`, then `npm run check`, `npm run build`, `npm test` and `npm run axe`. All four must pass before and after. Astro wants a newer Node than 22.14: put Homebrew's `node@26` first on `PATH` if the default is older (`export PATH="/opt/homebrew/opt/node@26/bin:$PATH"`). `HANDBOOK.md` in `node_modules/@eurth/style/` wins over anything here.
+Before any change: `npm install`, then `npm run check`, `npm run build`, `npm test`, `npm run axe` and `npm run smoke`. All five must pass before and after. Astro wants Node 22.12 or newer: put Homebrew's `node@24` first on `PATH` if the default is older (`export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`; `node@26` was broken on this machine on 22 November). `HANDBOOK.md` in `node_modules/@eurth/style/` wins over anything here, and it changes: the nightly run takes every new 1.x release, so read its roadmap again before a change of any size.
 
 Where things are:
 
 - `src/tool/`: the timeline's logic as plain TypeScript (no DOM), and the two Svelte components that draw it, `Timeline.svelte` and `Chart.svelte`. `engine.ts` is the only file that imports `@eurth/calendar`.
-- `src/content/`: the guide, the glossary and the three examples, as data.
+- `src/content/`: the guide, the glossary, the three examples and the small timelines that illustrate the written pages, as data.
+- `src/assets/mark.svg`: Time's own mark. `npm run images` makes the favicon, the icons and the sharing image from it.
 - `src/pages/`: Timeline, Examples, Guide, Glossary, the embed page and the 404 page.
-- `tests/`: the logic, the words, the exports, the built pages, and the suite's shared checks (`shell.test.js`).
+- `tests/`: the logic, the words, the exports, the built pages, the handbook's rules in Time's own source (`handbook.test.ts`), and the suite's shared checks (`shell.test.js`).
 
 ## Next
 
 ### Before the door
 
-- **A bare page for embeds, in `@eurth/style`.** The handbook's checks ask every page for the shared shell, so the embed page (`/embed/?t=…`) carries the header and footer inside its frame. It works and it is honest, but a timeline in a forum post wants less. The handbook is silent on embeds, so this is a request to `@eurth/style` (a `Page` without the shell, still under the same headers), not something to work around here.
-- **Try it with the real calendar maker,** once that site exists: its "Use in a timeline" link should open `time.eurth.org/?cal=…`, and Time should show an empty timeline in that calendar. The reading side is tested against the package's own packed form.
-- **Hands and ears.** Pinch to zoom and dragging a thing along the axis on a real phone, a pass with a screen reader over the chart's listbox, and a real sheet of paper from the print dialogue. All are built to the standards, checked by axe and tried with a mouse and a keyboard in a desktop browser; none has been tried on a device.
-- **The launch** is `.github/workflows/launch.yml`: it starts at 22:30 UTC on 16 December 2026, builds for the door's time, waits for `LAUNCH_AT` and deploys. If it hasn't started by 22:45 UTC, start it by hand. Afterwards: delete that file, submit the sitemap, and tell the forum.
+For Stijn to do:
+
+- **Start the launch by hand.** `.github/workflows/launch.yml` is scheduled for 22:30 UTC on 16 December 2026, but GitHub has started this repository's scheduled runs four to eight hours late on every one of the twelve nights from 17 to 28 November (the nightly run, due at 23:10 UTC, began between 03:02 and 06:55). Left to the schedule, the door would open in the small hours, not at midnight. So: on 16 December between 20:00 and 22:45 UTC (21:00 and 23:45 in Brussels), open the repository's Actions tab, choose "Launch", press "Run workflow" on `main`. It refuses if started more than three hours before the door; started in time, it builds, checks, tests, waits for 00:00 and deploys. Afterwards: delete `launch.yml`, submit the sitemap, and tell the forum.
+- **Give the hub Time's mark.** tools.eurth.org shows each tool's own mark behind its open door, from `src/data/marks/` in eurth-org/eurth-tools, which has none for Time. Copy `src/assets/mark.svg` from this repository to `src/data/marks/time.svg` there (that repository is not this session's to change).
+
+Can't be checked from here:
+
+- **That the deploy itself works.** The organisation's `CLOUDFLARE_API_TOKEN` is there and this repository may use it (checked), the hub deploys with the same secret to the same account (checked, 28 November), `time.eurth.org` has no DNS record in the way (checked), and `wrangler deploy --dry-run` accepts the configuration. What is not known until the night: that the token may create a new Worker named `eurth-time` and its custom domain.
+- **The real calendar maker.** Its "Use in a timeline" link should open `time.eurth.org/?cal=…`, and Time should show an empty timeline in that calendar. The reading side is tested against the package's own packed form; the other site doesn't exist yet. Its door is the day before Time's.
+- **Hands and ears.** Pinch to zoom and dragging a thing along the axis on a real phone, a pass with a screen reader over the chart's listbox, a real sheet of paper from the print dialogue, and Safari (pictures on cards and the WebP button were tried in Chromium only). All are built to the standards and checked by axe and the smoke test; none has been tried on a device.
+
+Asked of `@eurth/style`, not blocking the door:
+
+- **A bare page for embeds.** The handbook's checks ask every page for the shared shell, so the embed page (`/embed/?t=…`) carries the header and footer inside its frame. It works and it is honest, but a timeline in a forum post wants less. The handbook is silent on embeds, so this is a request to `@eurth/style` (a `Page` without the shell, still under the same headers), not something to work around here.
+- **Two of its adoption checks pass on any page.** `adoptionSuite` looks for `eu-pagehead` and `eu-…-art` in the whole built file, where the stylesheet inside each page names every class: Time's written pages passed that check before they had a head or a picture. Time's own tests look at the markup with the stylesheet left out (`tests/site.test.ts`); the shared check would do well to do the same.
 
 ### Decided
 
@@ -40,6 +52,20 @@ Stijn settled these on 16 November 2026. They are how Time works, not open quest
 ### Later
 
 - **A link preview picture per timeline.** *Not now: Stijn decided on 16 November 2026 not to add a Worker for the time being.* A preview picture has to be at an address a forum or a chat app can fetch, drawn from the timeline in the link: that is code running on the server for every such request. Time stays static files only, as the handbook asks of every tool whose brief does not say otherwise, and the free plan's limits (100,000 Worker requests a day and 10 ms of processor time each, for the whole account) are shared by all the tools. The drawing code stays ready for the day it is wanted: `timelineSvg` runs anywhere and needs no browser. What would be missing then is a Worker script in `wrangler.jsonc` and a way to turn the SVG into the PNG that link previews want.
+
+## 28 November 2026: 0.4.0, onto the suite's new parts
+
+Still not live: the door is 17 December. Stijn asked for Time to be read against the handbook again and made ready for launch. It had been built against `@eurth/style` 1.0.1 and had taken ten releases since without reading them; four of the suite's shared checks were failing on every push (eurth-org/eurth-time#1).
+
+- **A mark of its own, with the yurt in it:** a span on an axis, with an event's diamond on the line; the yurt sits on the span as it is, placed and scaled and not redrawn. It stands in front of the name on every page, the 404 page too, and is the favicon, the home-screen icons and the mark on the sharing image.
+- **Random, first in the toolbar.** It rolls a small invented history in the calendar in use: two nations, a ruling house and the world they share, with reigns of uneven length, one war and the treaty that ended it, and a few dates nobody is sure of. It follows the guide's own advice, and a roll the reality check would question is rolled again. With nothing to lose it rolls at once; otherwise it asks, once. Start again, Delete and Delete track turn red when pointed at and say what goes.
+- **Sections.** Everything on the page is a card under a heading with an icon: the timeline, the card of what is selected, "This timeline", "Calendar", "From elsewhere", "Save & share", "Export", "Reality check" and "The timeline in words".
+- **"Save & share" and "Export".** One card with the share row (Copy link, Share, Copy picture, Copy description, and now Copy Markdown) and the profile's Load and Save, with a line saying where the timeline lives. A second card with the timeline as text: Markdown first, then the wiki table, CSV and the embed's frame, each to read, copy or download. The picture's own downloads sit with the picture, in a row that begins "Download as".
+- **Markdown** (`src/tool/markdown.ts`): a heading, the summary, a table for the eras and one for each track, the links from the cards, and the link that brings the timeline back. Nothing a visitor typed can turn into markup.
+- **Written pages that show what they explain.** The guide, the glossary and the examples open with the suite's page head. The guide has seven small timelines of its own, three of them as pairs of a thing done badly and the same thing done well (one track or two, even reigns or uneven, no doubt or some), a contents list, and a closing panel; six glossary terms have a picture; the examples are a gallery of tiles. Every picture is drawn when the site is built, by the code that draws the tool, says what it shows, and (in the guide) opens in the tool.
+- **Smaller things the handbook asks for now.** Animated line icons on Add, Save, Delete, the downloads and the imports. The chosen track is eurth-blue with a tick, as everything chosen is. Pictures are named by the suite's `pictureFilename`. Time's line in the footer's "With thanks". `npm run smoke`, and `npm run check` now checks the Svelte components' types too.
+- **Three faults found by the audit and fixed.** A link on a card, and the link to Eurth in the guide, went to another site without saying where the visitor came from (`?ref=`). So did the button to the calendar maker, which no build before the calendar's door can show: it turned up only in a build made for Time's own door. And one colour was written by hand in the source, the white under a JPEG; it comes from the tokens now.
+- **Checked:** 383 tests (Random in three calendars over 150 rolls each, Markdown against hostile text, every figure drawn whole and read back from its link, the handbook's rules in the source and in the markup), the suite's shared checks with nothing skipped, axe with no findings, and the smoke test in real Chrome. The same again on a build made for the door's time, as the launch workflow makes it. The launch files are as they were: `launch.yml`, `LAUNCH_AT` and `wrangler.jsonc` match the starter of 1.11.0 but for Time's own name, date and address.
 
 ## 16 November 2026: 0.3.0, pictures on cards
 

@@ -12,7 +12,7 @@
    * Dragging slides the view, pinching or Ctrl with the wheel zooms about the pointer, and a
    * plain wheel scrolls the page as it always does.
    */
-  import { faChevronDown, faChevronRight } from '@fortawesome/free-solid-svg-icons';
+  import { faCheck, faChevronDown, faChevronRight } from '@fortawesome/free-solid-svg-icons';
   import Icon from '@eurth/style/components/Icon.svelte';
   import { labelShown, panView, scaleOf, ticks, zoomView, type Tick, type View } from './axis';
   import { viewIn } from './convert';
@@ -260,7 +260,9 @@
           style:height="{track.height}px"
           onclick={() => ontrack?.(track.index)}
         >
-          <span class="eu-visually-hidden">Track: </span>{track.name}
+          <!-- What is chosen is eurth-blue, and carries a tick as well as the colour. -->
+          {#if selectedTrack === track.index}<Icon icon={faCheck} />{/if}
+          <span><span class="eu-visually-hidden">Track: </span>{track.name}</span>
         </button>
       {/if}
     {/each}
@@ -471,9 +473,17 @@
     white-space: nowrap;
   }
 
-  button.name:hover,
-  .name.chosen {
+  button.name:hover {
     background: var(--hover);
+  }
+
+  /* The track whose card is open: chosen, so eurth-blue, as everything chosen is in the suite. */
+  .name.chosen,
+  .name.chosen:hover {
+    gap: var(--space-1);
+    padding-left: var(--space-1);
+    background: var(--selected);
+    color: var(--on-selected);
   }
 
   .plot {

@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../src/content/examples';
+import { GUIDE_FIGURES, TERM_FIGURES } from '../src/content/figures';
 import { GLOSSARY_DESCRIPTION, GLOSSARY_TITLE, TERMS } from '../src/content/glossary';
 import { CHECKLIST, DURATIONS, GUIDE_DESCRIPTION, GUIDE_LEAD, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED, SOURCES } from '../src/content/guide';
+import { drawTimeline, figurePicture, openHref, termPicture } from '../src/content/pictures';
 import { describeTimeline, descriptionText } from '../src/tool/describe';
 import { engineFor } from '../src/tool/engine';
+import { dateRange, isUncertain, type FuzzyDate } from '../src/tool/fuzzy';
+import { extentOf } from '../src/tool/layout';
+import { linkProblem, timelineFromLink, timelineLink } from '../src/tool/link';
+import { reviewTimeline } from '../src/tool/review';
+import { readXml } from './helpers/theme';
 
 /** Every word a visitor reads in the guide, the glossary and the examples. */
 const guideText = [GUIDE_TITLE, GUIDE_DESCRIPTION, GUIDE_LEAD, ...GUIDE_SECTIONS.flatMap((section) => [section.heading, ...section.paragraphs, ...(section.points ?? [])]), ...DURATIONS.flatMap((row) => [row.what, row.took, row.note]), ...SOURCES.map((source) => source.citation), ...CHECKLIST];
 const glossaryText = [GLOSSARY_TITLE, GLOSSARY_DESCRIPTION, ...TERMS.flatMap((term) => [term.term, term.definition])];
 const exampleText = EXAMPLES.flatMap((example) => [example.pitch, descriptionText(describeTimeline(example.timeline, engineFor(example.timeline.calendar)))]);
-const everything = [...guideText, ...glossaryText, ...exampleText];
+const figureText = [...GUIDE_FIGURES.flatMap((figure) => [figure.caption, descriptionText(describeTimeline(figure.timeline, engineFor(null)))]), ...Object.values(TERM_FIGURES).map((timeline) => descriptionText(describeTimeline(timeline, engineFor(null))))];
+const everything = [...guideText, ...glossaryText, ...exampleText, ...figureText];
 
 describe('the house style', () => {
   it('is British English', () => {
@@ -120,5 +128,83 @@ describe('the glossary', () => {
   it('explains the words the tool and the guide lean on', () => {
     const ids = TERMS.map((term) => term.id);
     for (const id of ['track', 'span', 'event', 'era', 'circa', 'epoch', 'regnal-year', 'interregnum', 'floruit', 'anachronism', 'intercalary-day', 'year-zero']) expect(ids).toContain(id);
+  });
+});
+
+describe('the pictures of the guide and the glossary', () => {
+  const gregorian = engineFor(null);
+
+  it('each illustrate a section of the guide that exists, with a caption that is a sentence', () => {
+    expect(new Set(GUIDE_FIGURES.map((figure) => figure.id)).size).toBe(GUIDE_FIGURES.length);
+    const sections = GUIDE_SECTIONS.map((section) => section.id);
+    for (const figure of GUIDE_FIGURES) {
+      expect(sections, figure.id).toContain(figure.section);
+      expect(figure.caption, figure.id).toMatch(/^[A-Z0-9].*\.$/s);
+      expect(figure.timeline.title, figure.id).not.toBe('');
+    }
+    // The brief's three subjects each have something to look at.
+    for (const section of ['causes', 'tracks', 'durations']) expect(GUIDE_FIGURES.some((figure) => figure.section === section), section).toBe(true);
+  });
+
+  it('show a thing done badly beside the same thing done well', () => {
+    for (const section of ['tracks', 'durations', 'doubt']) {
+      expect(GUIDE_FIGURES.filter((figure) => figure.section === section).map((figure) => figure.verdict), section).toEqual(['bad', 'good']);
+    }
+  });
+
+  it('mean what their captions say', () => {
+    const by = (id: string) => GUIDE_FIGURES.find((figure) => figure.id === id)!.timeline;
+    // The reality check agrees with the guide about the reigns.
+    expect(reviewTimeline(by('even-reigns'), gregorian).map((finding) => finding.id)).toContain('even-reigns');
+    expect(reviewTimeline(by('uneven-reigns'), gregorian)).toEqual([]);
+    // Both houses fill the same years.
+    expect(by('uneven-reigns').tracks[0]!.spans.at(-1)!.to).toEqual(by('even-reigns').tracks[0]!.spans.at(-1)!.to);
+    expect(by('uneven-reigns').tracks[0]!.spans[0]!.from).toEqual(by('even-reigns').tracks[0]!.spans[0]!.from);
+    // One history is sure of everything, the other says what it doesn't know.
+    const dates = (id: string) => by(id).tracks.flatMap((track) => [...track.events.map((event) => event.date), ...track.spans.flatMap((span) => (span.to === null ? [span.from] : [span.from, span.to]))]);
+    expect(dates('no-doubt').some(isUncertain)).toBe(false);
+    expect(dates('some-doubt').every(isUncertain)).toBe(true);
+    expect(by('one-track').tracks).toHaveLength(1);
+    expect(by('two-tracks').tracks).toHaveLength(2);
+    expect(by('one-eruption').tracks).toHaveLength(3);
+  });
+
+  it('belong to terms the glossary has', () => {
+    const ids = TERMS.map((term) => term.id);
+    expect(Object.keys(TERM_FIGURES).length).toBeGreaterThanOrEqual(5);
+    for (const id of Object.keys(TERM_FIGURES)) expect(ids, id).toContain(id);
+  });
+
+  it('are drawn as well-formed pictures that say what they show, and open in the tool', () => {
+    const alone = (figure: (typeof GUIDE_FIGURES)[number]) => GUIDE_FIGURES.filter((one) => one.section === figure.section).length === 1;
+    const all = [
+      ...GUIDE_FIGURES.map((figure) => ({ timeline: figure.timeline, picture: figurePicture(figure.timeline, alone(figure)), wide: alone(figure) })),
+      ...Object.values(TERM_FIGURES).map((timeline) => ({ timeline, picture: termPicture(timeline), wide: false })),
+    ];
+    for (const { timeline, picture, wide } of all) {
+      expect(readXml(picture.svg)[0], timeline.title).toBe('svg');
+      expect(picture.svg).not.toMatch(/undefined|NaN|Infinity|\[object/);
+      // Small enough to sit two abreast in the guide's column, or in a glossary card.
+      expect(picture.width, timeline.title).toBeLessThanOrEqual(wide ? 700 : 420);
+      expect(picture.alt.startsWith(`${timeline.title}. `), timeline.title).toBe(true);
+      // No label is cut short at this size: each is whole, or (on a bar too short to hold one) left to the caption.
+      expect(picture.svg, timeline.title).not.toContain('…');
+      const extent = extentOf(timeline, gregorian)!;
+      const long = (from: FuzzyDate, to: FuzzyDate | null) => (to === null ? extent.last : dateRange(gregorian, to).last) - dateRange(gregorian, from).first > (extent.last - extent.first) * 0.12;
+      const labels = [
+        ...timeline.eras.map((era) => era.label),
+        ...timeline.tracks.flatMap((track) => [track.name, ...track.spans.filter((span) => long(span.from, span.to)).map((span) => span.label), ...track.events.map((event) => event.title)]),
+      ];
+      for (const label of labels) expect(picture.svg, `${timeline.title}: ${label}`).toContain(`>${label}</text>`);
+      const href = openHref(timeline);
+      expect(linkProblem(timeline, timelineLink('https://time.eurth.org/', timeline, true))).toBeNull();
+      expect(timelineFromLink(href)?.timeline, timeline.title).toEqual(timeline);
+    }
+  });
+
+  it('can draw any timeline at a width asked for', () => {
+    const drawn = drawTimeline(EXAMPLES[0]!.timeline, 520, { gutter: 130, padding: 16 });
+    expect(drawn.width).toBe(16 + 130 + 520 + 16);
+    expect(drawn.alt).toContain(EXAMPLES[0]!.timeline.title);
   });
 });

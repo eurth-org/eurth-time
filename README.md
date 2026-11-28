@@ -10,6 +10,7 @@ What's next, what each release added and what's not planned is in the [roadmap](
 
 ## Using it
 
+- **Random** rolls a small invented history to start from: two nations, a ruling house and the world they share. Change what comes out.
 - **Add** a track, then events and spans on it. A new thing lands in the middle of what is on screen and opens for editing.
 - **Type dates as you would write them:** `17 Harvestmoon 1022 FS`, `March 1869`, `1789`, `44 BCE`. For a date you only half know: `c. 1650`, `1650s`, `17th century`.
 - **Move through time:** drag to slide, pinch or hold Ctrl and use the wheel to zoom, or use the buttons. With the keyboard: arrow keys from one thing to the next, Enter for its card, plus and minus to zoom, nought to see everything.
@@ -20,7 +21,7 @@ What's next, what each release added and what's not planned is in the [roadmap](
 - **A second opinion:** the reality check under the timeline says where the history differs from how long things have really taken.
 - **Pictures:** an event or a span can have a picture on its card, picked from your device and made small in your browser. Say what it shows, or mark it as decorative.
 - **Save:** copy the link (it holds the whole timeline), or save the profile file when the history has outgrown a link or has pictures on its cards: pictures can't ride in a link.
-- **Take it with you:** SVG, PNG and WebP of what is on screen, print across up to twelve sheets (or save that as a PDF), a wiki table for a history section, CSV out and in, or an iframe for a page on eurth.org.
+- **Take it with you:** SVG, PNG and WebP of what is on screen, print across up to twelve sheets (or save that as a PDF), and under "Export" the timeline as text: Markdown for the forum, a wiki table for a history section, CSV out and in, or an iframe for a page on eurth.org.
 
 ## How it fits with the other tools
 
@@ -35,18 +36,20 @@ Node 22.12 or newer; CI runs on Node 26.
 ```sh
 npm install
 npm run dev       # the site, with live reload
-npm run check     # types
+npm run check     # types, of the pages and of the Svelte components
 npm run build     # the static site, into dist/
-npm test          # Vitest: the logic, the words, the exports, and the built pages
+npm test          # Vitest: the logic, the words, the exports, the built pages, the handbook's rules
 npm run axe       # accessibility checks on every built page, in both themes
+npm run smoke     # the built site in real Chrome, under its real headers
 npm run preview   # the built site with its real headers, on wrangler dev
-npm run images    # the favicon, icons and sharing image, into public/
+npm run images    # the favicon, icons and sharing image, from src/assets/mark.svg into public/
 ```
 
 Build before you test: several tests read `dist/`.
 
-- `src/tool/` is the timeline. The logic is plain TypeScript with no DOM: `engine.ts` (the one door to `@eurth/calendar`), `fuzzy.ts` (dates as people write them), `model.ts`, `normalize.ts` (whatever arrives from a link or a file is cleaned here), `ops.ts`, `axis.ts` and `layout.ts` (what goes where at a zoom), `describe.ts` (the timeline in words), `nav.ts` (the keyboard), `link.ts`, `profile.ts`, `convert.ts` (dates from one calendar in another), `shift.ts` (moving things in time), `review.ts` (the reality check), `picture.ts` (what counts as a picture on a card, and the caps), and the exports `svg.ts`, `print.ts`, `wikitext.ts`, `csv.ts` and `embed.ts`. `Timeline.svelte` and `Chart.svelte` draw what those work out.
-- `src/content/` is the guide, the glossary and the examples, as data, so that the tests can hold them to the house style.
+- `src/tool/` is the timeline. The logic is plain TypeScript with no DOM: `engine.ts` (the one door to `@eurth/calendar`), `fuzzy.ts` (dates as people write them), `model.ts`, `normalize.ts` (whatever arrives from a link or a file is cleaned here), `ops.ts`, `axis.ts` and `layout.ts` (what goes where at a zoom), `describe.ts` (the timeline in words), `nav.ts` (the keyboard), `link.ts`, `profile.ts`, `convert.ts` (dates from one calendar in another), `shift.ts` (moving things in time), `review.ts` (the reality check), `random.ts` (a random history that passes it), `picture.ts` (what counts as a picture on a card, and the caps), and the exports `svg.ts`, `print.ts`, `markdown.ts`, `wikitext.ts`, `csv.ts` and `embed.ts`. `Timeline.svelte` and `Chart.svelte` draw what those work out.
+- `src/content/` is the guide, the glossary, the examples and the small timelines that illustrate them, as data, so that the tests can hold them to the house style. The pictures on the written pages are drawn from that data when the site is built, by the code that draws the tool.
+- `src/assets/mark.svg` is Time's own mark: a span on an axis, carrying the Eurth yurt.
 - `src/pages/` is the six pages.
 - No colour, font or spacing is written here: everything is a token of `@eurth/style`. `src/tool/theme.ts` says which token each tone is.
 
@@ -56,7 +59,7 @@ A link and a profile file are someone else's input. Nothing from either reaches 
 
 The site is static files served by a Cloudflare Worker on its own domain (`wrangler.jsonc`). Nothing deploys before the door opens.
 
-- **The door** is in `LAUNCH_AT`: 17 December 2026 at 00:00 in Brussels. `.github/workflows/launch.yml` starts on the evening before, builds the site as it will be at that moment, waits, and deploys, which creates `time.eurth.org`. If the scheduled run hasn't started by 22:45 UTC on 16 December, start it by hand from the Actions tab.
+- **The door** is in `LAUNCH_AT`: 17 December 2026 at 00:00 in Brussels. `.github/workflows/launch.yml` starts on the evening before, builds the site as it will be at that moment, waits, and deploys, which creates `time.eurth.org`. GitHub starts this repository's scheduled runs hours late, so don't wait for it: start it by hand from the Actions tab on 16 December, between 20:00 and 22:45 UTC. Started more than three hours before the door, it refuses.
 - **After the door,** every green push to `main` deploys (`ci.yml`), and a nightly run rebuilds the site so its menus gain each newly opened tool (`nightly.yml`). Delete `launch.yml` once the site is live.
 - Deploying needs the organisation's `CLOUDFLARE_API_TOKEN` secret; without it the step is skipped with a warning. To deploy by hand: `npm run deploy`.
 
@@ -64,7 +67,7 @@ The site is static files served by a Cloudflare Worker on its own domain (`wrang
 
 1. Move what's done out of "Next" in [roadmap.md](roadmap.md) and add a dated section for the release, newest first.
 2. Set the version in `package.json` and run `npm install` so the lockfile follows.
-3. `npm run check`, `npm run build`, `npm test`, `npm run axe`.
+3. `npm run check`, `npm run build`, `npm test`, `npm run axe`, `npm run smoke`.
 4. Commit and push to `main`. After the door has opened, that is the release.
 
 Made by Orioni for [Eurth](https://eurth.org). Apache 2.0.

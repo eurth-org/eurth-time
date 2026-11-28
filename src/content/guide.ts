@@ -7,7 +7,7 @@
  */
 
 /** The day the guide was last brought up to date, as an ISO date. */
-export const GUIDE_UPDATED = '2026-11-14';
+export const GUIDE_UPDATED = '2026-11-28';
 
 export const GUIDE_TITLE = 'How to build a believable history';
 
