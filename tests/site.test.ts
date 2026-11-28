@@ -103,6 +103,10 @@ describe.skipIf(!built)("the suite's parts, in the markup", () => {
     for (const path of paths) expect(mark).toContain(`d="${path}"`);
     // Scaled the same both ways, so it is not stretched.
     expect(mark).toMatch(/scale\(0\.\d+\)/);
+    // Square, as an icon must be, in the brand's blue, and with no colour of the page's to lean on.
+    expect(mark).toContain('viewBox="0 0 64 64"');
+    expect(mark).toContain('fill="#2698d4"');
+    expect(mark).not.toMatch(/currentColor|var\(|<style|<script|href=/);
     for (const path of ['', 'examples', 'guide', 'glossary', 'embed']) {
       const html = markup(path);
       expect(html.match(/class="eu-yurt eu-mark"/g) ?? [], path).toHaveLength(1);

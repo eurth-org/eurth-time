@@ -22,7 +22,7 @@ const terms = TERMS.map((term) => ({ term, art: TERM_FIGURES[term.id] ? termPict
   crumbs={[{ name: 'Glossary', path: '/glossary/' }]}
   jsonld={[definedTermSet(site, { name: GLOSSARY_TITLE, path: '/glossary/', terms: [...TERMS] })]}
 >
-  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <!-- Time's own mark in front of its name: an hourglass, with the Eurth yurt where the sand lands. -->
   <Fragment slot="mark" set:html={mark} />
   <PageHead site={site} kicker="Glossary" title={GLOSSARY_TITLE}>
     <Fragment slot="lead">

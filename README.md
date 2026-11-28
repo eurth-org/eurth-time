@@ -49,7 +49,7 @@ Build before you test: several tests read `dist/`.
 
 - `src/tool/` is the timeline. The logic is plain TypeScript with no DOM: `engine.ts` (the one door to `@eurth/calendar`), `fuzzy.ts` (dates as people write them), `model.ts`, `normalize.ts` (whatever arrives from a link or a file is cleaned here), `ops.ts`, `axis.ts` and `layout.ts` (what goes where at a zoom), `describe.ts` (the timeline in words), `nav.ts` (the keyboard), `link.ts`, `profile.ts`, `convert.ts` (dates from one calendar in another), `shift.ts` (moving things in time), `review.ts` (the reality check), `random.ts` (a random history that passes it), `picture.ts` (what counts as a picture on a card, and the caps), and the exports `svg.ts`, `print.ts`, `markdown.ts`, `wikitext.ts`, `csv.ts` and `embed.ts`. `Timeline.svelte` and `Chart.svelte` draw what those work out.
 - `src/content/` is the guide, the glossary, the examples and the small timelines that illustrate them, as data, so that the tests can hold them to the house style. The pictures on the written pages are drawn from that data when the site is built, by the code that draws the tool.
-- `src/assets/mark.svg` is Time's own mark: a span on an axis, carrying the Eurth yurt.
+- `src/assets/mark.svg` is Time's own mark: an hourglass, with the Eurth yurt where the sand lands.
 - `src/pages/` is the six pages.
 - No colour, font or spacing is written here: everything is a token of `@eurth/style`. `src/tool/theme.ts` says which token each tone is.
 

@@ -21,5 +21,5 @@ export const site = defineSite({
     { href: '/glossary/', label: 'Glossary' },
   ],
   repo: 'https://github.com/eurth-org/eurth-time',
-  ogAlt: 'Time, history timelines for fictional worlds, at time.eurth.org: the Eurth yurt beside a timeline of four tracks with reigns, a war and a treaty.',
+  ogAlt: 'Time, history timelines for fictional worlds, at time.eurth.org: an hourglass with the Eurth yurt in it, beside a timeline of four tracks with reigns, a war and a treaty.',
 });

@@ -38,7 +38,7 @@ const contents = [...GUIDE_SECTIONS.map((section) => ({ id: section.id, label: s
   crumbs={[{ name: 'Guide', path: '/guide/' }]}
   jsonld={[article(site, { headline: GUIDE_TITLE, path: '/guide/', description: GUIDE_DESCRIPTION, updated: GUIDE_UPDATED })]}
 >
-  <!-- Time's own mark in front of its name: a span on an axis, carrying the Eurth yurt. -->
+  <!-- Time's own mark in front of its name: an hourglass, with the Eurth yurt where the sand lands. -->
   <Fragment slot="mark" set:html={mark} />
   <PageHead site={site} kicker="Guide" title={GUIDE_TITLE} updated={GUIDE_UPDATED} lead={GUIDE_LEAD}>
     <img slot="art" src={pictureSrc(head)} alt={head.alt} width={head.width} height={head.height} />

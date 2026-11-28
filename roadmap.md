@@ -6,7 +6,7 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**The tool is built, at 0.4.0, on `@eurth/style` 1.11.0, and every rule of that handbook has been gone through against it (28 November 2026). It waits for its door: 17 December 2026, 00:00 in Brussels.** Nothing is left to build. What stands between Time and its door is under "Before the door": two things only Stijn can do, and three that can't be checked from a desk.
+**The tool is built, at 0.4.1, on `@eurth/style` 1.11.0, and every rule of that handbook has been gone through against it (28 November 2026). It waits for its door: 17 December 2026, 00:00 in Brussels.** Nothing is left to build. What stands between Time and its door is under "Before the door": two things only Stijn can do, and three that can't be checked from a desk.
 
 Before any change: `npm install`, then `npm run check`, `npm run build`, `npm test`, `npm run axe` and `npm run smoke`. All five must pass before and after. Astro wants Node 22.12 or newer: put Homebrew's `node@24` first on `PATH` if the default is older (`export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`; `node@26` was broken on this machine on 22 November). `HANDBOOK.md` in `node_modules/@eurth/style/` wins over anything here, and it changes: the nightly run takes every new 1.x release, so read its roadmap again before a change of any size.
 
@@ -53,11 +53,15 @@ Stijn settled these on 16 November 2026. They are how Time works, not open quest
 
 - **A link preview picture per timeline.** *Not now: Stijn decided on 16 November 2026 not to add a Worker for the time being.* A preview picture has to be at an address a forum or a chat app can fetch, drawn from the timeline in the link: that is code running on the server for every such request. Time stays static files only, as the handbook asks of every tool whose brief does not say otherwise, and the free plan's limits (100,000 Worker requests a day and 10 ms of processor time each, for the whole account) are shared by all the tools. The drawing code stays ready for the day it is wanted: `timelineSvg` runs anywhere and needs no browser. What would be missing then is a Worker script in `wrangler.jsonc` and a way to turn the SVG into the PNG that link previews want.
 
+## 28 November 2026: 0.4.1, an hourglass
+
+- **The mark is an hourglass,** on Stijn's suggestion: an hourglass says "time" at a glance, where a bar on an axis had to be explained. The sand runs down in gold, and where it lands stands the Eurth yurt, as it is. It is in front of the name on every page, and the favicon, the home-screen icons and the sharing image are made from it. The hub's copy (see "Before the door") is this file.
+
 ## 28 November 2026: 0.4.0, onto the suite's new parts
 
 Still not live: the door is 17 December. Stijn asked for Time to be read against the handbook again and made ready for launch. It had been built against `@eurth/style` 1.0.1 and had taken ten releases since without reading them; four of the suite's shared checks were failing on every push (eurth-org/eurth-time#1).
 
-- **A mark of its own, with the yurt in it:** a span on an axis, with an event's diamond on the line; the yurt sits on the span as it is, placed and scaled and not redrawn. It stands in front of the name on every page, the 404 page too, and is the favicon, the home-screen icons and the mark on the sharing image.
+- **A mark of its own, with the yurt in it** (first a span on an axis; an hourglass since 0.4.1): the yurt sits in it as it is, placed and scaled and not redrawn. It stands in front of the name on every page, the 404 page too, and is the favicon, the home-screen icons and the mark on the sharing image.
 - **Random, first in the toolbar.** It rolls a small invented history in the calendar in use: two nations, a ruling house and the world they share, with reigns of uneven length, one war and the treaty that ended it, and a few dates nobody is sure of. It follows the guide's own advice, and a roll the reality check would question is rolled again. With nothing to lose it rolls at once; otherwise it asks, once. Start again, Delete and Delete track turn red when pointed at and say what goes.
 - **Sections.** Everything on the page is a card under a heading with an icon: the timeline, the card of what is selected, "This timeline", "Calendar", "From elsewhere", "Save & share", "Export", "Reality check" and "The timeline in words".
 - **"Save & share" and "Export".** One card with the share row (Copy link, Share, Copy picture, Copy description, and now Copy Markdown) and the profile's Load and Save, with a line saying where the timeline lives. A second card with the timeline as text: Markdown first, then the wiki table, CSV and the embed's frame, each to read, copy or download. The picture's own downloads sit with the picture, in a row that begins "Download as".
