@@ -13,3 +13,4 @@ What people asked of Time and what became of it, newest last.
 | 7 | Stijn, 28 November 2026: read the handbook again and be sure Time is ready for launch. | 0.4.0: every rule gone through; three faults fixed (links without `?ref=`, one of them only visible in a build for the door's time; a colour written by hand). What is left is in the roadmap, under "Before the door". |
 | 8 | Stijn, 28 November 2026: the logo could be an hourglass, with the Eurth logo at the bottom. Hourglass = time. | 0.4.1. |
 | 9 | Stijn, 28 November 2026: the launch must run smoothly and on time, with no error, though GitHub starts scheduled runs hours late. | 0.4.2: the launch starts itself and holds the door until its time. |
+| 10 | Stijn, 2 December 2026: "Can you orchestrate each tool writing its own description?" | Done, 2 December 2026: `about` in `eurth.config.mjs`, two paragraphs in Time's own voice for the About window. No `keys`: Time's keys act only while the chart has focus. |
