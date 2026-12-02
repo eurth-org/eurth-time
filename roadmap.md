@@ -54,6 +54,14 @@ Stijn settled these on 16 November 2026. They are how Time works, not open quest
 
 - **A link preview picture per timeline.** *Not now: Stijn decided on 16 November 2026 not to add a Worker for the time being.* A preview picture has to be at an address a forum or a chat app can fetch, drawn from the timeline in the link: that is code running on the server for every such request. Time stays static files only, as the handbook asks of every tool whose brief does not say otherwise, and the free plan's limits (100,000 Worker requests a day and 10 ms of processor time each, for the whole account) are shared by all the tools. The drawing code stays ready for the day it is wanted: `timelineSvg` runs anywhere and needs no browser. What would be missing then is a Worker script in `wrangler.jsonc` and a way to turn the SVG into the PNG that link previews want.
 
+## 2 December 2026: About, in Time's own words (no release)
+
+Stijn asked for each tool to write its own description, for the About window that `@eurth/style` 1.15.0 puts on every page (the About pill, the "?" on the name's line, and the ? key).
+
+- **What Time does, said by Time.** `about` in `eurth.config.mjs` is two short paragraphs: tracks, spans and events on an axis that zooms from millennia down to days; then how to begin (Random or an example), dates as you would write them, your own calendar from a profile file, and the reality check. Until now the window showed the description written for search engines.
+- **No shortcuts to list, and none to switch off.** Every key Time listens for (the arrows, Enter, plus, minus, nought and the rest in `src/tool/nav.ts`) acts only while the chart has focus, so they are the chart's own keyboard operation and not page-wide shortcuts: `keys` is left out, and nothing needed the `shortcutsOn()` check. The "Keys" list under "The timeline in words" stays where it was.
+- `@eurth/style` 1.15.1 (from 1.13.0) and `@eurth/profile` 1.1.1 (from 1.0.1) with it, as the nightly run would have brought them.
+
 ## 28 November 2026: 0.4.2, a launch that starts itself
 
 Stijn asked for the launch to run smoothly and on time, with no error, and without a hand at the button.
